@@ -52,7 +52,7 @@ class Http3ManualSwitchIntegrationTest {
         Http3Server a = null, b = null;
         Channel target = null;
         ProxyLocalServer local = null;
-        Process localProcess = null;
+        TestProcess localProcess = null;
         Socket browserA = null, browserB = null;
         java.util.concurrent.atomic.AtomicInteger connectsA = new java.util.concurrent.atomic.AtomicInteger();
         java.util.concurrent.atomic.AtomicInteger connectsB = new java.util.concurrent.atomic.AtomicInteger();
@@ -83,11 +83,10 @@ class Http3ManualSwitchIntegrationTest {
             String initial = yaml(localPort, portA, portB, certificate, "a", suite);
             Files.write(config, initial.getBytes(StandardCharsets.UTF_8));
             if (forkProcess) {
-                localProcess = new ProcessBuilder(System.getProperty("java.home") + "/bin/java", "-cp",
+                localProcess = new TestProcess(System.getProperty("java.home") + "/bin/java", "-cp",
                         System.getProperty("surefire.test.class.path", System.getProperty("java.class.path")),
-                        "com.proxy.local.ProxyLocalServer", config.toString())
-                        .redirectErrorStream(true).redirectOutput(temp.resolve("local-process.log").toFile()).start();
-                awaitStatus(config, "\"currentNodeId\":\"a\"");
+                        "com.proxy.local.ProxyLocalServer", config.toString());
+                awaitStatus(config, "\"currentNodeId\":\"a\"", localProcess);
             } else {
                 local = new ProxyLocalServer(ProxyConfig.load(config.toString()));
                 local.start();
@@ -101,12 +100,12 @@ class Http3ManualSwitchIntegrationTest {
             assertEquals(0, b.getActiveConnectionCount(), "Backup nodes must not be preconnected");
             String backupOnlyChange = initial.replace("id: b\n", "id: b\n    name: renamed-backup\n");
             Files.write(config, backupOnlyChange.getBytes(StandardCharsets.UTF_8));
-            awaitStatus(config, "\"appliedRevision\":\"" + digest(backupOnlyChange) + "\"");
+            awaitStatus(config, "\"appliedRevision\":\"" + digest(backupOnlyChange) + "\"", localProcess);
             echo(browserA, "backup-only-change-keeps-a-alive");
             Path next = temp.resolve("next.yml");
             Files.write(next, yaml(localPort, portA, portB, certificate, "b", suite).getBytes(StandardCharsets.UTF_8));
             Files.move(next, config, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            awaitStatus(config, "\"currentNodeId\":\"b\"");
+            awaitStatus(config, "\"currentNodeId\":\"b\"", localProcess);
             assertEquals(-1, browserA.getInputStream().read(), "Old browser tunnel must be closed");
             awaitSessionsReleased(dispatchA);
             browserB = forkProcess ? connectSocks5(localPort, targetPort) : connect(localPort, targetPort);
@@ -127,12 +126,12 @@ class Http3ManualSwitchIntegrationTest {
             verifyPlainHttp(localPort, targetPort);
             // Invalid snapshots must leave the last valid node and its healthy streams alone.
             Files.write(config, yaml(localPort, portA, portB, certificate, "missing", suite).getBytes(StandardCharsets.UTF_8));
-            awaitStatus(config, "Configuration not applied");
+            awaitStatus(config, "Configuration not applied", localProcess);
             echo(browserB, "still-on-b");
             String changedCurrent = yaml(localPort, portA, portB, certificate, "b", suite)
                     .replace("timeoutMs: 5000", "timeoutMs: 6000");
             Files.write(config, changedCurrent.getBytes(StandardCharsets.UTF_8));
-            awaitStatus(config, "\"appliedRevision\":\"" + digest(changedCurrent) + "\"");
+            awaitStatus(config, "\"appliedRevision\":\"" + digest(changedCurrent) + "\"", localProcess);
             assertEquals(-1, browserB.getInputStream().read(), "Changed current-node parameters retire its flows");
             awaitSessionsReleased(dispatchB);
             browserB = connect(localPort, targetPort);
@@ -146,24 +145,21 @@ class Http3ManualSwitchIntegrationTest {
             assertEquals(0, dispatchB.getSessionManager().activeCount());
             assertEquals(0, com.proxy.exchange.header.DefaultFuture.getActiveFutureCount());
         } finally {
-            if (browserA != null) browserA.close();
-            if (browserB != null) browserB.close();
-            if (local != null) local.shutdown();
-            if (localProcess != null) {
-                localProcess.destroy();
-                if (!localProcess.waitFor(10, TimeUnit.SECONDS)) {
-                    localProcess.destroyForcibly();
-                    localProcess.waitFor(10, TimeUnit.SECONDS);
-                }
+            try {
+                if (localProcess != null) localProcess.close();
+            } finally {
+                if (browserA != null) browserA.close();
+                if (browserB != null) browserB.close();
+                if (local != null) local.shutdown();
+                if (a != null) a.close();
+                if (b != null) b.close();
+                dispatchA.getSessionManager().closeAll();
+                dispatchB.getSessionManager().closeAll();
+                if (target != null) target.close().sync();
+                business.shutdownNow();
+                workers.shutdownGracefully(0, 2, TimeUnit.SECONDS).sync();
+                certificate.delete();
             }
-            if (a != null) a.close();
-            if (b != null) b.close();
-            dispatchA.getSessionManager().closeAll();
-            dispatchB.getSessionManager().closeAll();
-            if (target != null) target.close().sync();
-            business.shutdownNow();
-            workers.shutdownGracefully(0, 2, TimeUnit.SECONDS).sync();
-            certificate.delete();
         }
     }
 
@@ -255,6 +251,10 @@ class Http3ManualSwitchIntegrationTest {
     }
 
     static void awaitStatus(Path config, String text) throws Exception {
+        awaitStatus(config, text, null);
+    }
+
+    private static void awaitStatus(Path config, String text, TestProcess localProcess) throws Exception {
         Path status = config.resolveSibling(config.getFileName() + ".status.json");
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
         while (System.nanoTime() < deadline) {
@@ -265,8 +265,7 @@ class Http3ManualSwitchIntegrationTest {
             }
             Thread.sleep(50);
         }
-        Path processLog = config.resolveSibling("local-process.log");
-        String details = Files.exists(processLog) ? new String(Files.readAllBytes(processLog), StandardCharsets.UTF_8) : "";
+        String details = localProcess == null ? "" : localProcess.output();
         fail("Runtime status did not contain " + text + "\n" + details);
     }
 

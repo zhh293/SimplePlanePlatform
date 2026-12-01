@@ -271,7 +271,12 @@ async fn run_session(
         intranet_dns_info.domain_suffixes
     );
 
-    let udp = udp::UdpManager::new(fake_dns.clone(), router.clone(), socks5_addr, direct_egress.clone());
+    let udp = udp::UdpManager::new(
+        fake_dns.clone(),
+        router.clone(),
+        socks5_addr,
+        Some(direct_egress.clone()),
+    );
     let mut stack_handle = tokio::spawn(async move {
         stack::stack_loop(
             tun_reader,
