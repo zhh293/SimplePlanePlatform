@@ -18,6 +18,8 @@ pub struct StatusResponse {
     pub proxy_mode: ProxyMode,
     pub proxy_port: u16,
     pub http_port: u16,
+    pub proxy_uptime_secs: Option<u64>,
+    pub tun_uptime_secs: Option<u64>,
     pub proxy_port_listening: bool,
 }
 
@@ -151,6 +153,8 @@ pub async fn status(state: tauri::State<'_, Arc<Mutex<AppState>>>) -> Result<Sta
         proxy_mode: s.proxy_mode.clone(),
         proxy_port: s.proxy_port,
         http_port: s.http_port,
+        proxy_uptime_secs: s.proxy_started.filter(|_| s.proxy_status == ServiceStatus::Running).map(|t| t.elapsed().as_secs()),
+        tun_uptime_secs: s.tun_started.filter(|_| s.tun_status == ServiceStatus::Running).map(|t| t.elapsed().as_secs()),
         proxy_port_listening,
     })
 }

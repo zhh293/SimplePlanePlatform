@@ -12,6 +12,7 @@ const App = (function () {
   let hasChanges = false;
   let currentSection = 'dashboard';
   let currentLogService = 'proxy-local';
+  let startupEntry = null;
   let statusInterval = null;
   let logs = { 'proxy-local': [], 'tun-adapter': [], 'system': [] };
   let presets = [];
@@ -32,7 +33,14 @@ const App = (function () {
     await loadPresets();
     await loadUpdateServerConfig();
     startStatusPolling();
-    addLog('info', '应用已启动，等待连接...');
+    try {
+      const version = await invoke('plugin:app|version');
+      $('.version').textContent = 'v' + version;
+      startupEntry = { level: 'info', timestamp: Date.now(), service: 'system', message: `SimplePlane Desktop v${version} 已启动` };
+      appendLogLine(startupEntry);
+    } catch (e) {
+      addLog('warning', `读取应用版本失败：${e}`);
+    }
     setTimeout(() => checkForUpdates(), 3000);
   }
 
@@ -145,7 +153,12 @@ const App = (function () {
 
   function switchSection(name) {
     currentSection = name;
-    $$('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.section === name));
+    $$('.nav-item').forEach(item => {
+      const active = item.dataset.section === name;
+      item.classList.toggle('active', active);
+      if (active) item.setAttribute('aria-current', 'page');
+      else item.removeAttribute('aria-current');
+    });
     $$('.section').forEach(s => {
       s.classList.toggle('active', s.dataset.section === name);
     });
@@ -162,11 +175,19 @@ const App = (function () {
     statusInterval = setInterval(pollStatus, 3000);
   }
 
+  let lastStatus = null;
+  let connectionBusy = false;
+  let statusRequest = 0;
+
   async function pollStatus() {
+    if (connectionBusy) return;
+    const request = ++statusRequest;
     try {
       const st = await invoke('status');
-      updateServiceUI('proxy-local', st.proxy_status, st.proxy_port_listening);
-      updateServiceUI('tun-adapter', st.tun_status, false);
+      if (request !== statusRequest) return;
+      lastStatus = st;
+      updateServiceUI('proxy-local', st.proxy_status, st.proxy_uptime_secs);
+      updateServiceUI('tun-adapter', st.tun_status, st.tun_uptime_secs);
       $('#info-proxy-port').textContent = st.proxy_port;
       $('#info-http-port').textContent = st.http_port;
       $('#info-mode').textContent = st.proxy_mode === 'tun' ? 'TUN 模式' : '系统代理';
@@ -182,21 +203,37 @@ const App = (function () {
       $('#systemProxyToggle').checked = systemProxyRunning;
       $('#systemProxyStatus').textContent = systemProxyRunning ? '已开启' : '已关闭';
     } catch (e) {
-      // 静默
+      if (request !== statusRequest) return;
+      lastStatus = null;
+      updateServiceUI('proxy-local', 'unknown');
+      updateServiceUI('tun-adapter', 'unknown');
+      $('#systemProxyToggle').checked = false;
+      $('#systemProxyStatus').textContent = '状态未知';
+    } finally {
+      if (request === statusRequest) updateConnectionControls();
     }
   }
 
-  function updateServiceUI(name, status, portListening) {
+  function updateServiceUI(name, status, uptime) {
     const statusEl = $(`#status-${name}`);
     if (!statusEl) return;
     const indicator = $('.status-indicator', statusEl);
     const label = $('.status-label', statusEl);
     const card = $(`#card-${name}`);
 
-    indicator.className = 'status-indicator ' + (status === 'running' ? 'running' : status === 'starting' ? 'starting' : 'stopped');
-    const labels = { running: '运行中', starting: '启动中', stopped: '已停止', stopping: '停止中', error: '异常' };
-    label.textContent = labels[status] || status;
-    card.className = 'service-card ' + (status === 'running' ? 'card-running' : status === 'starting' ? 'card-starting' : status === 'error' ? 'card-error' : '');
+    const labels = { running: '运行中', starting: '启动中', stopped: '已停止', stopping: '停止中', error: '异常', unknown: '状态未知' };
+    indicator.className = 'status-indicator ' + status;
+    label.textContent = labels[status];
+    card.className = 'service-card card-' + status;
+    const duration = status === 'running' && Number.isFinite(uptime)
+      ? [Math.floor(uptime / 3600), Math.floor(uptime / 60) % 60, uptime % 60]
+        .map(value => String(value).padStart(2, '0')).join(':') : '';
+    $(`#uptime-${name}`).textContent = duration ? '已运行 ' + duration : '';
+    if (name === 'proxy-local') {
+      const badge = $('#statusBadge');
+      badge.className = 'status-badge ' + status;
+      $('.status-text', badge).textContent = ({ running: '已连接', starting: '连接中', stopped: '未连接' })[status] || labels[status];
+    }
   }
 
   function nodeStateLabel(state) {
@@ -206,140 +243,63 @@ const App = (function () {
   // ============================================================
   // Service Control
   // ============================================================
-  async function startService(name) {
-    toast(`正在启动 ${name}...`, 'info');
-    addLog('info', `启动 ${name}...`);
+  function needsDisconnect() {
+    return lastStatus && (lastStatus.proxy_status !== 'stopped' || lastStatus.tun_status !== 'stopped');
+  }
+
+  function updateConnectionControls() {
+    const active = needsDisconnect();
+    const busy = connectionBusy || [lastStatus?.proxy_status, lastStatus?.tun_status]
+      .some(status => status === 'starting' || status === 'stopping');
+    const mode = $('#connectionMode');
+    if (active) mode.value = lastStatus.proxy_mode;
+    mode.disabled = !lastStatus || busy || active;
+    $('#connectionAction').textContent = active ? '断开连接' : '连接';
+    $('#connectionAction').disabled = !lastStatus || busy;
+    $('#restartConnection').disabled = !active || busy;
+    $('.action-reset').disabled = busy;
+    $('#systemProxyToggle').disabled = !lastStatus || busy || (active && lastStatus.proxy_mode !== 'system');
+  }
+
+  async function changeConnection(action, mode = $('#connectionMode').value) {
+    if (connectionBusy || (!lastStatus && action !== 'reset')) return;
+    if (action === 'reset' && !confirm('确认恢复网络？将还原 DNS、路由并关闭系统代理。')) return;
+    connectionBusy = true;
+    ++statusRequest;
+    updateConnectionControls();
+    const transition = status => {
+      updateServiceUI('proxy-local', status);
+      if (mode === 'tun' || lastStatus?.tun_status === 'running') updateServiceUI('tun-adapter', status);
+    };
     try {
-      if (name === 'proxy-local') {
-        await invoke('connect', { mode: 'system' });
-        toast(`${name} 已启动`, 'success');
-        addLog('success', `${name} 已启动`);
-      } else if (name === 'tun-adapter') {
-        const result = await invoke('connect', { mode: 'tun' });
-        if (result && result !== 'connected') {
-          toast(result, 'warning');
-          addLog('warning', result);
-        } else {
-          toast(`${name} 已启动`, 'success');
-          addLog('success', `${name} 已启动`);
+      let message;
+      let warning = false;
+      if (action === 'reset') {
+        await invoke('reset_network');
+        message = '网络已恢复';
+      } else {
+        if (action === 'disconnect' || action === 'restart') {
+          transition('stopping');
+          await invoke('disconnect');
+          message = '连接已断开';
+        }
+        if (action === 'connect' || action === 'restart') {
+          transition('starting');
+          const result = await invoke('connect', { mode });
+          warning = !!result && result !== 'connected';
+          message = warning ? result : '连接已启动';
         }
       }
+      toast(message, warning ? 'warning' : 'success');
+      addLog(warning ? 'warning' : 'info', message);
     } catch (err) {
-      toast(`启动失败: ${err}`, 'error');
-      addLog('error', `${name} 启动失败: ${err}`);
+      toast(`操作失败：${err}`, 'error');
+      addLog('error', `连接操作失败：${err}`);
+    } finally {
+      connectionBusy = false;
+      lastStatus = null;
+      await pollStatus();
     }
-    await pollStatus();
-  }
-
-  async function stopService(name) {
-    toast(`正在停止 ${name}...`, 'info');
-    addLog('info', `停止 ${name}...`);
-    try {
-      await invoke('disconnect');
-      toast(`${name} 已停止`, 'success');
-      addLog('info', `${name} 已停止`);
-    } catch (err) {
-      toast(`停止失败: ${err}`, 'error');
-      addLog('error', `${name} 停止失败: ${err}`);
-    }
-    setTimeout(pollStatus, 1000);
-  }
-
-  async function restartService(name) {
-    toast(`正在重启 ${name}...`, 'info');
-    addLog('info', `重启 ${name}...`);
-    try {
-      await invoke('disconnect');
-      await sleep(1000);
-      await invoke('connect', { mode: 'system' });
-      toast(`${name} 已重启`, 'success');
-      addLog('success', `${name} 已重启`);
-    } catch (err) {
-      toast(`重启失败: ${err}`, 'error');
-      addLog('error', `${name} 重启失败: ${err}`);
-    }
-    setTimeout(pollStatus, 2000);
-  }
-
-  // ============================================================
-  // Quick Actions
-  // ============================================================
-  async function quickStartProxy() {
-    toast('一键代理模式: 启动 proxy-local + 开启系统代理...', 'info');
-    addLog('info', '一键代理模式启动...');
-    try {
-      await invoke('connect', { mode: 'system' });
-      toast('代理模式已激活', 'success');
-      addLog('success', '一键代理模式已激活');
-    } catch (err) {
-      toast(`启动失败: ${err}`, 'error');
-      addLog('error', `一键代理失败: ${err}`);
-    }
-    await pollStatus();
-  }
-
-  async function quickStartTun() {
-    toast('一键 TUN 模式: 启动 proxy-local + tun-adapter...', 'info');
-    addLog('info', '一键 TUN 模式启动...');
-    try {
-      const result = await invoke('connect', { mode: 'tun' });
-      if (result && result !== 'connected') {
-        toast(result, 'warning');
-        addLog('warning', result);
-      } else {
-        toast('TUN 模式已激活', 'success');
-        addLog('success', 'TUN 模式已激活');
-      }
-    } catch (err) {
-      toast(`TUN 启动失败: ${err}`, 'error');
-      addLog('error', `一键 TUN 失败: ${err}`);
-    }
-    await pollStatus();
-  }
-
-  async function quickStopAll() {
-    toast('停止所有服务...', 'info');
-    addLog('info', '停止所有服务...');
-    try {
-      await invoke('disconnect');
-      toast('所有服务已停止', 'success');
-      addLog('info', '所有服务已停止');
-    } catch (err) {
-      toast(`停止失败: ${err}`, 'error');
-    }
-    await sleep(1000);
-    await pollStatus();
-  }
-
-  async function resetNetwork() {
-    if (!confirm('确认恢复网络？将强制还原 DNS/路由并关闭系统代理。')) return;
-    toast('正在恢复网络...', 'info');
-    addLog('info', '恢复网络...');
-    try {
-      await invoke('reset_network');
-      toast('网络已恢复', 'success');
-      addLog('success', '网络已恢复');
-    } catch (err) {
-      toast(`恢复失败: ${err}`, 'error');
-      addLog('error', `网络恢复失败: ${err}`);
-    }
-    await pollStatus();
-  }
-
-  async function toggleSystemProxy(enabled) {
-    try {
-      if (enabled) {
-        await invoke('connect', { mode: 'system' });
-        toast('系统代理已开启', 'success');
-      } else {
-        await invoke('disconnect');
-        toast('系统代理已关闭', 'success');
-      }
-    } catch (err) {
-      toast(`操作失败: ${err}`, 'error');
-      $('#systemProxyToggle').checked = !enabled;
-    }
-    await pollStatus();
   }
 
   // ============================================================
@@ -536,7 +496,9 @@ const App = (function () {
       el.addEventListener('input', markChanged);
       el.addEventListener('change', markChanged);
     });
-    $('.btn-remove', card).addEventListener('click', () => {
+    $('.btn-remove', card).addEventListener('click', async () => {
+      const name = $('[data-key="name"]', card).value.trim() || $('.server-card-title', card).textContent.trim();
+      if (!await confirmNodeChange(`删除节点「${name}」？`)) return;
       card.remove();
       if (!$('#remoteServers [data-key="selected"]:checked') && $('#remoteServers [data-key="selected"]')) {
         $('#remoteServers [data-key="selected"]').checked = true;
@@ -773,6 +735,7 @@ const App = (function () {
     const container = $('#logContent');
     if (!container) return;
     container.innerHTML = '';
+    if (startupEntry) appendLogLine(startupEntry);
     lastLogTimestamp = 0;
 
     try {
@@ -855,6 +818,10 @@ const App = (function () {
   // Bindings
   // ============================================================
   function bindActions() {
+    $('#connectionAction').addEventListener('click', () => changeConnection(needsDisconnect() ? 'disconnect' : 'connect'));
+    $('#restartConnection').addEventListener('click', () => changeConnection('restart'));
+    $('.action-reset').addEventListener('click', () => changeConnection('reset'));
+    $('#systemProxyToggle').addEventListener('change', e => changeConnection(e.target.checked ? 'connect' : 'disconnect', 'system'));
     $('#btnSave')?.addEventListener('click', saveAll);
     $('#btnAddServer')?.addEventListener('click', () => {
       const idx = $$('.server-card', $('#remoteServers')).length;
@@ -864,6 +831,7 @@ const App = (function () {
 
     // 导入服务器
     $('#btnImportServers')?.addEventListener('click', openImportModal);
+    $('#chooseImportFile').addEventListener('click', () => $('#importFileInput').click());
     $('#importFileInput')?.addEventListener('change', handleImportFile);
 
     ['#proxyList', '#directList'].forEach(sel => {
@@ -872,9 +840,11 @@ const App = (function () {
 
     // 全局表单变更监测
     document.addEventListener('input', (e) => {
+      if (e.target.closest('dialog')) return;
       if (e.target.closest('[data-section="proxy-config"]') || e.target.closest('[data-section="route"]')) markChanged();
     });
     document.addEventListener('change', (e) => {
+      if (e.target.closest('dialog')) return;
       if (e.target.closest('[data-section="proxy-config"]') || e.target.closest('[data-section="route"]')) markChanged();
     });
 
@@ -884,6 +854,20 @@ const App = (function () {
 
   function bindGlobalKeys() {
     document.addEventListener('keydown', (e) => {
+      const dialog = e.target.closest?.('dialog[open]');
+      if (dialog) {
+        if (e.key === 'Tab') {
+          const controls = $$('button:not(:disabled), textarea, input:not([hidden])', dialog)
+            .filter(el => el.getClientRects().length);
+          const first = controls[0], last = controls[controls.length - 1];
+          if (!first || (e.shiftKey ? e.target === first : e.target === last)) {
+            e.preventDefault();
+            (e.shiftKey ? last : first)?.focus();
+          }
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key === 's') e.preventDefault();
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key === 's') {
         e.preventDefault();
         if (currentSection === 'settings') saveUpdateServerConfig();
@@ -908,21 +892,42 @@ const App = (function () {
   // ============================================================
   // Import Servers
   // ============================================================
+  function confirmNodeChange(message) {
+    const dialog = $('#nodeConfirmation');
+    if (dialog.open) return Promise.resolve(false);
+    $('#nodeConfirmationText').textContent = message;
+    return new Promise(resolve => {
+      const finish = event => {
+        event.preventDefault();
+        dialog.removeEventListener('submit', finish);
+        dialog.removeEventListener('cancel', finish);
+        dialog.close();
+        resolve(event.submitter?.value === 'confirm');
+      };
+      dialog.addEventListener('submit', finish);
+      dialog.addEventListener('cancel', finish);
+      dialog.showModal();
+    });
+  }
+
+  let importGeneration = 0;
   function openImportModal() {
-    $('#importModal').hidden = false;
+    ++importGeneration;
+    $('#importModal').showModal();
     $('#importYamlInput').value = '';
   }
 
   function closeImportModal() {
-    $('#importModal').hidden = true;
+    $('#importModal').close();
   }
 
   function handleImportFile(e) {
+    const generation = importGeneration;
     const file = e.target.files[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = (ev) => {
-      $('#importYamlInput').value = ev.target.result;
+      if ($('#importModal').open && generation === importGeneration) $('#importYamlInput').value = ev.target.result;
     };
     reader.readAsText(file);
     e.target.value = ''; // 重置以允许重复选择同一文件
@@ -1010,6 +1015,7 @@ const App = (function () {
   }
 
   async function doImportServers() {
+    const generation = ++importGeneration;
     const yamlContent = val('#importYamlInput').trim();
     if (!yamlContent) {
       toast('请粘贴 YAML 内容或选择文件', 'warning');
@@ -1021,7 +1027,10 @@ const App = (function () {
         toast('未解析到服务器配置', 'warning');
         return;
       }
-      // 渲染导入的服务器卡片
+      if (!$('#importModal').open || generation !== importGeneration) return;
+      const count = $('#remoteServers').children.length;
+      if (count && !await confirmNodeChange(`将替换现有 ${count} 个节点，是否继续？`)) return;
+      if (!$('#importModal').open || generation !== importGeneration) return;
       renderServerCards(servers);
       markChanged();
       closeImportModal();
@@ -1058,7 +1067,7 @@ const App = (function () {
           body: result.notes,
           endpoint: result.endpoint,
           pub_date: result.pub_date,
-        });
+        }, manual);
       } else if (manual) {
         status.textContent = '当前已是最新版本。';
       }
@@ -1072,11 +1081,13 @@ const App = (function () {
     }
   }
 
-  function showUpdateDialog(update) {
+  function showUpdateDialog(update, manual = false) {
     // 防止重复弹出
     if ($('#updateOverlay')) return;
 
-    const overlay = document.createElement('div');
+    const overlay = document.createElement('dialog');
+    overlay.setAttribute('aria-labelledby', 'updateDialogTitle');
+    overlay.setAttribute('aria-modal', 'true');
     overlay.id = 'updateOverlay';
     overlay.className = 'update-overlay';
 
@@ -1091,7 +1102,7 @@ const App = (function () {
             <polyline points="7 10 12 15 17 10"/>
             <line x1="12" y1="15" x2="12" y2="3"/>
           </svg>
-          <h3>发现新版本 v${version}</h3>
+          <h3 id="updateDialogTitle">发现新版本 v${version}</h3>
         </div>
         <div class="update-dialog-body">
           <p class="update-notes">${body}</p>
@@ -1100,7 +1111,7 @@ const App = (function () {
           <div class="update-progress-bar" role="progressbar" aria-label="安装包下载进度" aria-valuemin="0" aria-valuemax="100">
             <div class="update-progress-fill" id="updateProgressFill"></div>
           </div>
-          <span class="update-progress-text" id="updateProgressText">0%</span>
+          <span class="update-progress-text" id="updateProgressText" tabindex="-1">0%</span>
         </div>
         <div class="update-dialog-actions" id="updateActions">
           <button class="btn-sm" id="btnUpdateLater">稍后提醒</button>
@@ -1110,11 +1121,16 @@ const App = (function () {
     `;
 
     document.body.appendChild(overlay);
-
-    $('#btnUpdateLater').addEventListener('click', () => {
+    const dismiss = event => {
+      event.preventDefault();
       if (isInstallingUpdate) return;
+      overlay.close();
       overlay.remove();
-    });
+      if (manual) $('#btnCheckUpdate').focus();
+    };
+    overlay.addEventListener('cancel', dismiss);
+    $('#btnUpdateLater').addEventListener('click', dismiss);
+    overlay.showModal();
 
     $('#btnUpdateNow').addEventListener('click', async () => {
       if (isInstallingUpdate) return;
@@ -1125,6 +1141,7 @@ const App = (function () {
       $('#updateActions').hidden = true;
       $('#updateProgress').hidden = false;
       const text = $('#updateProgressText');
+      text.focus();
       const fill = $('#updateProgressFill');
       text.textContent = '正在连接下载服务器…';
       fill.style.width = '30%';
@@ -1190,6 +1207,7 @@ const App = (function () {
         isInstallingUpdate = false;
         $('#btnUpdateNow').disabled = false;
         $('#btnUpdateLater').disabled = false;
+        $('#btnUpdateNow').focus();
         $('#btnCheckUpdate').disabled = updateConfigBusy;
         $('#updateCheckStatus').textContent = `更新失败：${e}。可重试。`;
         toast(`更新失败: ${e}`, 'error');
@@ -1208,7 +1226,6 @@ const App = (function () {
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
   function escAttr(s) { return String(s).replace(/"/g, '&quot;'); }
   function parseLines(sel) { return val(sel).split('\n').map(s => s.trim()).filter(s => s && !s.startsWith('#')); }
-  function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
   // ============================================================
   // Boot
@@ -1217,8 +1234,6 @@ const App = (function () {
 
   // Public API
   return {
-    startService, stopService, restartService,
-    quickStartProxy, quickStartTun, quickStopAll, resetNetwork, toggleSystemProxy,
     saveTunConfig, switchLogService, clearLogs, runDiagnose,
     savePreset, applyPreset, deletePreset,
     closeImportModal, doImportServers,

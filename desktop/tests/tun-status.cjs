@@ -15,12 +15,19 @@ const context = vm.createContext({
   console,
 });
 const source = fs.readFileSync('desktop/web/app.js', 'utf8')
-  .replace('startService, stopService, restartService,', 'pollStatus, startService, stopService, restartService,');
+  .replace('saveTunConfig, switchLogService,', 'pollStatus, saveTunConfig, switchLogService,');
 vm.runInContext(source, context);
 (async () => {
   status = { proxy_status: 'running', tun_status: 'running', proxy_mode: 'tun', proxy_port_listening: true };
   await vm.runInContext('App.pollStatus()', context);
   assert.equal(element('#status-tun-adapter .status-label').textContent, '运行中');
+  assert.equal(element('#statusBadge .status-text').textContent, '已连接');
+  status.proxy_uptime_secs = 8073;
+  status.tun_status = 'stopping';
+  await vm.runInContext('App.pollStatus()', context);
+  assert.equal(element('#uptime-proxy-local').textContent, '已运行 02:14:33');
+  assert.equal(element('#status-tun-adapter .status-indicator').className, 'status-indicator stopping');
+  assert.equal(element('#uptime-tun-adapter').textContent, '');
   status.tun_status = 'error';
   await vm.runInContext('App.pollStatus()', context);
   assert.equal(element('#status-tun-adapter .status-label').textContent, '异常');
