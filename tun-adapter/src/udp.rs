@@ -173,7 +173,7 @@ pub struct UdpManager {
     fake_dns: Arc<Mutex<FakeDnsEngine>>,
     router: Arc<RoutePolicy>,
     proxy: SocketAddr,
-    direct: Arc<DirectEgress>,
+    direct: Option<Arc<DirectEgress>>,
     replies: mpsc::Sender<Vec<u8>>,
     pub responses: mpsc::Receiver<Vec<u8>>,
 }
@@ -182,7 +182,7 @@ impl UdpManager {
         fake_dns: Arc<Mutex<FakeDnsEngine>>,
         router: Arc<RoutePolicy>,
         proxy: SocketAddr,
-        direct: Arc<DirectEgress>,
+        direct: Option<Arc<DirectEgress>>,
     ) -> Self {
         let (replies, responses) = mpsc::channel(256);
         Self {
@@ -273,7 +273,7 @@ async fn run_flow(
     target: String,
     action: RouteAction,
     proxy: SocketAddr,
-    direct: Arc<DirectEgress>,
+    direct: Option<Arc<DirectEgress>>,
     mut rx: mpsc::Receiver<Vec<u8>>,
     replies: mpsc::Sender<Vec<u8>>,
 ) -> io::Result<()> {
@@ -316,6 +316,7 @@ async fn run_flow(
             }
         }
     }
+    let direct = direct.ok_or_else(|| io::Error::other("No verified physical UDP egress"))?;
     let socket = tokio::time::timeout(setup, direct.connect_udp(&target, key.dst.port())).await??;
     let mut buffer = vec![0; 65535];
     loop {
@@ -410,7 +411,7 @@ mod tests {
             Arc::new(Mutex::new(FakeDnsEngine::new("198.18.0.0/15", 100))),
             Arc::new(routes),
             proxy,
-            Arc::new(DirectEgress::test_egress()),
+            Some(Arc::new(DirectEgress::test_egress())),
         )
     }
     #[tokio::test]

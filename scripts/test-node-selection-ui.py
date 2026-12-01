@@ -28,6 +28,7 @@ for name, source, config in [("desktop", ROOT / "desktop/web", desktop), ("dashb
     if name == "desktop":
         fixture += """
 window.__TAURI__={core:{invoke:async(command,args)=>{
+ if(command==='import_servers')return [structuredClone(window.fixture.nodes[0])];
  if(command==='get_config')return structuredClone(window.fixture);
  if(command==='get_tun_config_raw')return '[tun]\\nname="test"';
  if(command==='get_presets')return [];
@@ -121,10 +122,37 @@ window.addEventListener('DOMContentLoaded',()=>setTimeout(async()=>{
    document.querySelector('#btnSave').click();
    await new Promise(resolve=>setTimeout(resolve,60));
    if(window.saved.nodes.at(-1).http3.ca_file||window.saved.nodes.at(-1).http3.server_name)throw Error('Cleared TLS options not saved');
+   const decide=async value=>{
+    document.querySelector('#nodeConfirmation button[value="'+value+'"]').click();
+    await new Promise(resolve=>setTimeout(resolve,50));
+   };
    fresh.querySelector('.btn-remove').click();
+   await decide('cancel');
+   if(!fresh.isConnected)throw Error('Cancel deleted node');
+   fresh.querySelector('.btn-remove').click();
+   await decide('confirm');
+   cards[0].querySelector('.btn-remove').click();
+   await decide('confirm');
   }
-  cards[0].querySelector('.btn-remove').click();
+  if(!saved.nodes)cards[0].querySelector('.btn-remove').click();
   if(!cards[1].querySelector('[data-key="selected"]').checked)throw Error('Deleting selected node did not choose remaining node');
+  if(saved.nodes){
+   document.querySelector('#btnImportServers').click();
+   const modal=document.querySelector('#importModal');
+   document.querySelector('#importYamlInput').value='nodes: []';
+   const runImport=async answer=>{
+    const pending=App.doImportServers();
+    await Promise.resolve();
+    await new Promise(resolve=>setTimeout(resolve,30));
+    if(!document.querySelector('#nodeConfirmationText').textContent.includes('1 个节点'))throw Error('Missing replacement count');
+    document.querySelector('#nodeConfirmation button[value="'+answer+'"]').click();
+    await pending;
+   };
+   await runImport('cancel');
+   if(!cards[1].isConnected||!modal.open)throw Error('Cancel changed imported nodes');
+   await runImport('confirm');
+   if(cards[1].isConnected||modal.open)throw Error('Confirmed import did not replace nodes');
+  }
   document.body.dataset.smoke='passed';
  }catch(error){document.body.dataset.smoke='failed';document.body.dataset.failure=error.message;}
 },500));

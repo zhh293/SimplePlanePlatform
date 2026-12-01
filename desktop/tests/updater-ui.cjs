@@ -8,7 +8,7 @@ function element(key) {
     textContent: '', hidden: false, disabled: false, style: {},
     classList: { add() {}, remove() {}, toggle() {} },
     addEventListener(name, handler) { this[name] = handler; },
-    remove() {},
+    remove() {}, setAttribute() {}, showModal() {}, focus() {},
   });
   return elements.get(key);
 }
@@ -39,7 +39,7 @@ const context = vm.createContext({
   setTimeout() {}, console: { log() {}, error() {} },
 });
 const source = fs.readFileSync('desktop/web/app.js', 'utf8')
-  .replace('startService, stopService, restartService,', 'showUpdateDialog, startService, stopService, restartService,')
+  .replace('saveTunConfig, switchLogService,', 'showUpdateDialog, saveTunConfig, switchLogService,')
   .replace('toast(`更新失败: ${e}`, \'error\');', '');
 vm.runInContext(source, context);
 (async () => {

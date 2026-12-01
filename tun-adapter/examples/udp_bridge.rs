@@ -35,12 +35,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         None,
     )?;
-    let mut manager = udp::UdpManager::new(
-        Arc::new(Mutex::new(dns)),
-        Arc::new(policy),
-        proxy,
-        Arc::new(direct::DirectEgress::discover()?),
-    );
+    let mut manager =
+        udp::UdpManager::new(Arc::new(Mutex::new(dns)), Arc::new(policy), proxy, None);
     let app = tokio::net::UdpSocket::bind("127.0.0.1:0").await?;
     println!("READY {} {}", app.local_addr()?, fake_ip);
     let mut buf = vec![0u8; 65535];
