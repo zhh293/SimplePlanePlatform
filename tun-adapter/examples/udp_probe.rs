@@ -35,7 +35,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         Arc::new(Mutex::new(dns)),
         Arc::new(router),
         proxy,
-        Arc::new(direct::DirectEgress::discover()?),
+        None, // The loopback probe exercises only the proxy route.
     );
     let key = udp::FlowKey {
         src: "192.168.1.10:53000".parse::<SocketAddrV4>()?,
@@ -45,7 +45,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let payload = vec![length as u8; length];
         manager.handle(&udp::packet(key, &payload)).await;
         let bytes = tokio::time::timeout(Duration::from_secs(5), manager.responses.recv())
-            .await?
+            .await
+            .map_err(|_| format!("UDP echo timed out for a {length}-byte payload"))?
             .ok_or("response queue closed")?;
         let reply = udp::parse(&bytes).ok_or("invalid response packet/checksum")?;
         if reply.key
