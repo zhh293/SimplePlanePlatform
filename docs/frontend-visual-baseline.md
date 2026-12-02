@@ -33,7 +33,7 @@
 ## 4. 绝对不动
 
 - `dashboard`：`api()` 的 `/api/*`、`EventSource('/api/events')`、`data-section` / `data-key` / `data-node-id`、`.field-group[hidden]` 显隐、`#btnSave.disabled`、`#changeIndicator.hidden`。
-- `desktop`：全部 `invoke()` 命令与参数、49 个 id、`.section.active` 显隐、`#subscriptionPanel`（**刻意不带 `.section` 类**，补上会被 `switchSection` 永久隐藏）、`fill.style.width` 进度几何、canvas 二维码颜色（在 `app.js:967-974`）。
+- `desktop`：全部 `invoke()` 命令与参数、77 个 id、`.section.active` 显隐、`#subscriptionPanel`（**刻意不带 `.section` 类**，补上会被 `switchSection` 永久隐藏）、`fill.style.width` 进度几何、canvas 二维码颜色（在 `app.js:992-994`）。
 - `update-server`：`/admin/*` 端点、`section id="view-*"`、`nav[data-view]`、`#nav.hidden`、静态路径 `/admin/static/*`（`update-server/tests/static.test.mjs:88-119` 有断言）。
 - `subscription-server`：全部 `th:*`、`th:classappend` 产生的裸类 `active` / `up`、`logs.js` 的 `.log-workspace` 根与 `root.dataset.*`、`[data-dataset]` / `[data-view]` / `aria-pressed`、`.log-trend` 柱状图内联高度。
 - `LogLens`：30 个 id、筛选 `name`、`body.classList.toggle('light')`、`.severity` + 大写等级、`#spacer.style.height` / `#rows.style.transform`、`48px` 行高三处常量；`LocalWebServer.java:68` 的白名单与 CSP 意味着**新增 CSS/字体/图片文件属接口级改动**。
@@ -55,9 +55,12 @@
 ## 6. 现存的视觉不一致（可顺手收口）
 
 - 两套按钮词汇（`.btn.btn-primary` vs `.btn-sm` / `.btn-save`）。
-- desktop 设置页 `style.css:117-148` 是独立设计的「已进化」版本（28px 标题、14px 圆角面板、44px 输入），与其余页面两套尺度。
-- desktop 版本号写死 `v0.3.2`（`index.html:68,377`），而 `tauri.conf.json` 是 `0.3.5`。
-- desktop 设置页有 `settings-eyebrow`（`SIMPLEPLANE / PREFERENCES`）这类标题上方的眉标。
+- ~~desktop 设置页 `style.css:117-148` 是独立设计的「已进化」版本（28px 标题、14px 圆角面板、44px 输入），与其余页面两套尺度。~~ **已收口**：
+  2026-12-02 的 desktop 视觉改造把设置页并入统一令牌层（4px 面板、3px 控件、36px 按钮）。
+- desktop 版本号写死 `v0.3.2`（`index.html:68,377`），而 `tauri.conf.json` 是 `0.3.5`。**已过时**：
+  `index.html:68` 是空 `<span class="version">`，运行时由 `app.js` 从 `plugin:app|version` 填充。
+- desktop 设置页有 `settings-eyebrow`（`SIMPLEPLANE / PREFERENCES`）这类标题上方的眉标。**已处理**：
+  2026-12-02 的 desktop 视觉改造里删除，见 `docs/desktop-visual-refresh.md`。
 - 状态普遍只靠颜色区分（`.status-indicator` 三态、`.toast` 四态仅左侧 3px 边框），对色觉障碍不友好，`toast` 无图标兜底。
 
 ## 7. 建议顺序
