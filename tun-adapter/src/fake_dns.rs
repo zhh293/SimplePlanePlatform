@@ -2,6 +2,7 @@
 //!
 //! 拦截 DNS 查询请求，分配假 IP 地址并维护双向映射表。
 
+use std::collections::HashMap;
 use std::net::Ipv4Addr;
 use std::num::NonZeroUsize;
 
@@ -12,7 +13,7 @@ use crate::error::DnsError;
 /// FakeDNS 引擎：管理域名与假 IP 的双向映射
 pub struct FakeDnsEngine {
     /// IP → 域名 映射
-    ip_to_domain: LruCache<Ipv4Addr, String>,
+    ip_to_domain: HashMap<Ipv4Addr, String>,
     /// 域名 → IP 映射
     domain_to_ip: LruCache<String, Ipv4Addr>,
     /// IP 池起始地址（数值形式）
@@ -45,7 +46,7 @@ impl FakeDnsEngine {
         );
 
         Self {
-            ip_to_domain: LruCache::new(NonZeroUsize::new(capacity).unwrap()),
+            ip_to_domain: HashMap::new(),
             domain_to_ip: LruCache::new(NonZeroUsize::new(capacity).unwrap()),
             pool_start: pool_start + 1, // 跳过网络地址 .0
             pool_end,
@@ -56,23 +57,25 @@ impl FakeDnsEngine {
     /// 为域名分配一个 FakeIP（如果已分配则返回已有的）
     pub fn allocate_ip(&mut self, domain: &str) -> Ipv4Addr {
         // 如果域名已有映射，直接返回
-        if let Some(&ip) = self.domain_to_ip.get(domain) {
+        let domain = domain.to_lowercase();
+        if let Some(&ip) = self.domain_to_ip.get(&domain) {
             return ip;
         }
 
         // 分配新 IP
         let ip = self.next_available_ip();
-        let domain_owned = domain.to_lowercase();
 
         // 如果该 IP 之前被其他域名使用，清理旧映射
-        if let Some(old_domain) = self.ip_to_domain.pop(&ip) {
+        if let Some(old_domain) = self.ip_to_domain.remove(&ip) {
             self.domain_to_ip.pop(&old_domain);
         }
 
-        self.ip_to_domain.put(ip, domain_owned.clone());
-        self.domain_to_ip.put(domain_owned, ip);
-
+        // 域名表决定 LRU 淘汰顺序，反向索引同步移除同一条映射。
+        if let Some((_, evicted_ip)) = self.domain_to_ip.push(domain.clone(), ip) {
+            self.ip_to_domain.remove(&evicted_ip);
+        }
         tracing::debug!("FakeDNS: allocated {} -> {}", domain, ip);
+        self.ip_to_domain.insert(ip, domain);
         ip
     }
 
@@ -124,8 +127,8 @@ impl FakeDnsEngine {
             match query.query_type() {
                 RecordType::A => {
                     // A 记录查询：分配 FakeIP
-                    let domain = query.name().to_string().trim_end_matches('.').to_lowercase();
-                    let fake_ip = self.allocate_ip(&domain);
+                    let name = query.name().to_string();
+                    let fake_ip = self.allocate_ip(name.trim_end_matches('.'));
 
                     let mut record = Record::new();
                     record.set_name(query.name().clone());
@@ -154,7 +157,7 @@ impl FakeDnsEngine {
 
     /// 根据假 IP 反查域名
     pub fn lookup_domain(&self, fake_ip: &Ipv4Addr) -> Option<&str> {
-        self.ip_to_domain.peek(fake_ip).map(|s| s.as_str())
+        self.ip_to_domain.get(fake_ip).map(String::as_str)
     }
 
     /// 判断一个 IP 是否在 FakeIP 池范围内
@@ -212,7 +215,7 @@ mod tests {
     fn test_same_domain_returns_same_ip() {
         let mut engine = FakeDnsEngine::new("198.18.0.0/15", 1024);
         let ip1 = engine.allocate_ip("www.google.com");
-        let ip2 = engine.allocate_ip("www.google.com");
+        let ip2 = engine.allocate_ip("WWW.Google.com");
         assert_eq!(ip1, ip2);
     }
 
@@ -222,6 +225,31 @@ mod tests {
         let ip1 = engine.allocate_ip("www.google.com");
         let ip2 = engine.allocate_ip("www.github.com");
         assert_ne!(ip1, ip2);
+    }
+
+    #[test]
+    fn eviction_keeps_forward_and_reverse_mappings_in_sync() {
+        let mut engine = FakeDnsEngine::new("198.18.1.0/24", 2);
+        let a = engine.allocate_ip("a.example");
+        let b = engine.allocate_ip("b.example");
+        assert_eq!(engine.allocate_ip("a.example"), a);
+        let c = engine.allocate_ip("c.example");
+
+        assert_eq!(engine.lookup_domain(&a), Some("a.example"));
+        assert_eq!(engine.lookup_domain(&b), None);
+        assert_eq!(engine.lookup_domain(&c), Some("c.example"));
+        assert_ne!(engine.allocate_ip("b.example"), b);
+    }
+
+    #[test]
+    fn reusing_an_ip_removes_the_previous_domain_mapping() {
+        let mut engine = FakeDnsEngine::new("198.18.1.0/30", 8);
+        let first = engine.allocate_ip("a.example");
+        engine.allocate_ip("b.example");
+        engine.allocate_ip("c.example");
+        assert_eq!(engine.allocate_ip("d.example"), first);
+        assert_ne!(engine.allocate_ip("a.example"), first);
+        assert_eq!(engine.lookup_domain(&first), Some("d.example"));
     }
 
     #[test]

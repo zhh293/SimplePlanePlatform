@@ -109,8 +109,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         None,
     )?;
-    let mut manager =
-        udp::UdpManager::new(Arc::new(Mutex::new(dns)), Arc::new(policy), proxy, egress);
+    let mut manager = udp::UdpManager::new(
+        Arc::new(Mutex::new(dns)),
+        Arc::new(policy),
+        proxy,
+        Some(egress),
+    );
     let mapping = targets
         .iter()
         .map(|(host, ip)| format!("{host:?}:\"{ip}\""))

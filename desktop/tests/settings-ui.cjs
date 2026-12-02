@@ -29,7 +29,14 @@ const mock = () => {
     if (command === 'get_presets') return [];
     if (command === 'get_config') return null;
     if (command === 'get_tun_config_raw') return '';
-    if (command === 'status') return { proxy_status: 'stopped', tun_status: 'stopped' };
+    if (command === 'plugin:app|version') return '1.2.3';
+    if (command === 'connect') {
+      await new Promise(resolve => { window.finishConnect = resolve; });
+      window.serviceStatus = { proxy_status: 'running', tun_status: 'running', proxy_mode: args.mode, proxy_uptime_secs: 8073 };
+      return 'connected';
+    }
+    if (command === 'disconnect') window.serviceStatus = null;
+    if (command === 'status') return window.serviceStatus || { proxy_status: 'stopped', tun_status: 'stopped' };
     return [];
   } } };
 };
@@ -41,6 +48,21 @@ const checks = async () => {
   const saves = () => calls.filter(call => call.command === 'set_update_config').length;
   try {
     await tick();
+    expect($('.version').textContent === 'v1.2.3', 'Wrong application version');
+    expect($('#statusBadge .status-text').textContent === '未连接', 'Initial badge state');
+    $('#connectionMode').value = 'tun';
+    $('#connectionAction').click();
+    $('#connectionAction').click();
+    expect($('#statusBadge .status-text').textContent === '连接中', 'Starting badge state');
+    expect($('#connectionAction').disabled && calls.filter(c => c.command === 'connect').length === 1, 'Duplicate connect');
+    window.finishConnect();
+    await tick();
+    expect($('#uptime-proxy-local').textContent === '已运行 02:14:33', 'Wrong service uptime');
+    expect($('#connectionMode').disabled && $('#connectionAction').textContent === '断开连接', 'Running controls');
+    $('#connectionAction').click();
+    expect($('#card-tun-adapter').classList.contains('card-stopping'), 'Stopping transition missing');
+    await tick();
+    expect(!$('#connectionMode').disabled && !$('#uptime-proxy-local').textContent, 'Disconnect did not clear uptime');
     $('.nav-item[data-section="settings"]').click();
     await tick();
     expect($('#sec-settings').classList.contains('active'), 'Settings navigation failed');

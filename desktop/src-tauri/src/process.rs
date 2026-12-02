@@ -166,6 +166,7 @@ pub async fn start_proxy_local(state: &mut AppState) -> Result<(), String> {
     // 外部进程复用检测（对标 dashboard 的逻辑）
     if is_port_listening(port) {
         log::info!("Port {} already in use, reusing external process", port);
+        state.proxy_started = Some(std::time::Instant::now());
         state.proxy_status = ServiceStatus::Running;
         state.proxy_external = true;
         state.proxy_process = None;
@@ -281,6 +282,7 @@ pub async fn start_proxy_local(state: &mut AppState) -> Result<(), String> {
             for _ in 0..20 {
                 tokio::time::sleep(Duration::from_millis(500)).await;
                 if is_port_listening(port) {
+                    state.proxy_started = Some(std::time::Instant::now());
                     state.proxy_status = ServiceStatus::Running;
                     log::info!("proxy-local is running on port {}", port);
                     state.log_manager.lock().await.push(
@@ -484,6 +486,7 @@ async fn start_managed_tun(state: &mut AppState) -> Result<(), String> {
         Duration::from_secs(30),
     )
     .await?;
+    state.tun_started = Some(std::time::Instant::now());
     state.tun_status = ServiceStatus::Running;
     state
         .log_manager

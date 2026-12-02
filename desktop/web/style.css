@@ -89,6 +89,10 @@ body {
 }
 
 .nav-item {
+  width: calc(100% - 16px);
+  border: 0;
+  background: transparent;
+  font-family: inherit;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -102,6 +106,7 @@ body {
   transition: background 0.12s ease, color 0.12s ease;
 }
 
+.nav-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .nav-item:hover { background: var(--bg-hover); color: var(--text-primary); }
 .nav-item.active { background: var(--accent-solid); color: #ffffff; }
 
@@ -136,7 +141,7 @@ body {
   margin-bottom: 24px;
 }
 
-.section-header h2 { font-size: 20px; font-weight: 600; }
+.section-header h1 { font-size: 20px; font-weight: 600; }
 
 /* Settings used to be a second design system: a 28px tracked heading, an
    uppercase eyebrow above it, and a 14px-radius panel while every other page
@@ -217,7 +222,8 @@ body {
   background: var(--success);
 }
 
-.status-badge.disconnected .status-dot { background: var(--error); }
+.status-badge.stopped .status-dot, .status-badge.unknown .status-dot { background: var(--text-muted); }
+.status-badge.error .status-dot, .status-indicator.error { background: var(--error); }
 
 /* ============================================================
    Service Cards
@@ -238,7 +244,7 @@ body {
 }
 
 .service-card.card-running { border-color: var(--success); }
-.service-card.card-starting { border-color: var(--warning); }
+.service-card.card-starting, .service-card.card-stopping { border-color: var(--warning); }
 .service-card.card-error { border-color: var(--error); }
 
 /* app.js maps `error` onto the `stopped` dot class, so the card carried a red
@@ -279,7 +285,8 @@ body {
 }
 
 .status-indicator.running { background: var(--success); box-shadow: 0 0 6px rgba(52, 211, 153, 0.5); }
-.status-indicator.starting { background: var(--warning); animation: pulse 1.5s infinite; }
+.status-badge.starting .status-dot, .status-badge.stopping .status-dot,
+.status-indicator.stopping, .status-indicator.starting { background: var(--warning); animation: pulse 1.5s infinite; }
 .status-indicator.stopped { background: var(--text-muted); }
 
 @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
@@ -743,7 +750,9 @@ margin-top: -4px;
    Modal
    ============================================================ */
 .modal { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; }
-.modal[hidden] { display: none; }
+dialog:not([open]) { display: none; }
+dialog.modal, dialog.update-overlay { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background-color: transparent; color: inherit; }
+.update-overlay::backdrop { background: rgba(0,0,0,.6); }
 .modal-overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.5); }
 .modal-content {
   position: relative;
@@ -755,6 +764,12 @@ margin-top: -4px;
   overflow-y: auto;
   box-shadow: 0 8px 32px rgba(0,0,0,0.4);
 }
+#nodeConfirmation {
+  margin: auto; max-width: min(420px, 90vw); padding: 20px;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--bg-card); color: var(--text-primary); overflow-wrap: anywhere;
+}
+#nodeConfirmation::backdrop { background: rgba(0,0,0,.5); }
 .modal-header {
   display: flex;
   align-items: center;
@@ -893,6 +908,7 @@ margin-top: -4px;
 #subscriptionQr { display: block; margin: 12px 0; background: white; image-rendering: pixelated; }
 #subscriptionCode { display: block; margin: 10px 0 16px; font: 600 1.2rem monospace; letter-spacing: .08em; }
 
+<<<<<<< HEAD
 /* ============================================================
    Reduced motion
    ============================================================ */
@@ -905,4 +921,8 @@ margin-top: -4px;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+=======
+@media (prefers-reduced-motion: reduce) {
+  .status-indicator, .status-badge .status-dot { animation: none; }
+>>>>>>> upstream/main
 }

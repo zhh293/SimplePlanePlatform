@@ -24,7 +24,6 @@ import io.netty.channel.socket.nio.NioServerSocketChannel;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import java.net.*;
-import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -124,11 +123,12 @@ class UdpEndToEndIntegrationTest {
             }
             String probe=System.getProperty("proxy.udp.tunProbe");
             if(probe!=null) {
-                Path log=Files.createTempFile("tun-udp-"+transport+"-",".log");
-                Process process=new ProcessBuilder(probe,"127.0.0.1:"+localPort,"127.0.0.1",Integer.toString(echo.getLocalPort()))
-                        .redirectErrorStream(true).redirectOutput(log.toFile()).start();
-                if(!process.waitFor(20,TimeUnit.SECONDS)){process.destroyForcibly();fail("TUN packet probe timed out: "+log);}
-                assertEquals(0,process.exitValue(),Files.readString(log));
+                try (TestProcess process = new TestProcess(probe, "127.0.0.1:" + localPort,
+                        "127.0.0.1", Integer.toString(echo.getLocalPort()))) {
+                    assertTrue(process.awaitExit(20), () -> "TUN packet probe timed out ("
+                            + transport + ", " + cipher + ")\n" + process.output());
+                    assertEquals(0, process.exitValue(), process::output);
+                }
             }
             long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(3);
             while((dispatch.getSessionManager().activeCount()!=0 || !StreamChannelRegistry.getInstance().getDatagramMap().isEmpty()) && System.nanoTime()<end) Thread.sleep(10);
