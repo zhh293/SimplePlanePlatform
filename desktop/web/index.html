@@ -6,7 +6,7 @@
   <title>SimplePlane</title>
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body data-page="dashboard">
   <div class="app">
     <!-- 侧边栏 -->
     <nav class="sidebar" id="sidebar">
@@ -120,35 +120,6 @@
           </div>
         </div>
 
-        <!-- 快捷操作 -->
-        <div class="quick-actions">
-          <h3>连接控制</h3>
-          <div class="action-grid">
-            <select class="select" id="connectionMode" aria-label="连接模式" disabled>
-              <option value="system">系统代理</option>
-              <option value="tun">TUN 模式</option>
-            </select>
-            <button class="btn-action" id="connectionAction" disabled>连接</button>
-            <button class="btn-action" id="restartConnection" disabled>重启连接</button>
-            <button class="btn-action action-reset">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
-              恢复网络
-            </button>
-          </div>
-        </div>
-
-        <!-- 系统代理开关 -->
-        <div class="proxy-toggle-section">
-          <div class="proxy-toggle-info">
-            <span>系统代理</span>
-            <span class="proxy-toggle-status" id="systemProxyStatus">已关闭</span>
-          </div>
-          <label class="toggle">
-            <input type="checkbox" id="systemProxyToggle" aria-label="系统代理状态" disabled>
-            <span class="toggle-track"><span class="toggle-thumb"></span></span>
-          </label>
-        </div>
-
         <!-- 信息网格 -->
         <div class="info-grid">
           <div class="info-item">
@@ -172,6 +143,35 @@
             <span class="info-value" id="info-transport">http3</span>
           </div>
         </div>
+
+        <!-- 系统代理开关 -->
+        <div class="proxy-toggle-section">
+          <div class="proxy-toggle-info">
+            <span>系统代理</span>
+            <span class="proxy-toggle-status" id="systemProxyStatus">已关闭</span>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="systemProxyToggle" aria-label="系统代理状态" disabled>
+            <span class="toggle-track"><span class="toggle-thumb"></span></span>
+          </label>
+        </div>
+
+        <!-- 快捷操作 -->
+        <div class="quick-actions">
+          <h2>连接控制</h2>
+          <div class="action-grid">
+            <select class="select" id="connectionMode" aria-label="连接模式" disabled>
+              <option value="system">系统代理</option>
+              <option value="tun">TUN 模式</option>
+            </select>
+            <button class="btn-action" id="connectionAction" disabled>连接</button>
+            <button class="btn-action" id="restartConnection" disabled>重启连接</button>
+            <button class="btn-action action-reset">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+              恢复网络
+            </button>
+          </div>
+        </div>
       </section>
 
       <!-- ========== 代理配置 ========== -->
@@ -186,7 +186,7 @@
 
         <div class="config-form">
           <div class="form-group">
-            <h3>本地设置</h3>
+            <h2>本地设置</h2>
             <div class="form-row">
               <label>本地监听端口</label>
               <input type="number" id="localPort" value="1080" class="input">
@@ -230,7 +230,7 @@
 
           <div class="form-group">
             <div class="form-group-header">
-              <h3>远端服务器</h3>
+              <h2>远端服务器</h2>
               <div class="header-btn-group">
                 <button class="btn-sm btn-add" id="btnImportServers">导入 YML</button>
                 <button class="btn-sm btn-add" id="btnSubscription">登录并同步节点</button>
@@ -259,8 +259,12 @@
             <div class="modal-overlay" onclick="App.closeImportModal()"></div>
             <div class="modal-content">
               <div class="modal-header">
-                <h3 id="importTitle">导入服务器配置</h3>
-                <button class="btn-sm" aria-label="关闭" onclick="App.closeImportModal()">×</button>
+                <h2 id="importTitle">导入服务器配置</h2>
+                <button class="btn-sm btn-icon" aria-label="关闭" onclick="App.closeImportModal()">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                  </svg>
+                </button>
               </div>
               <div class="modal-body">
                 <p class="section-desc">粘贴 YAML 格式的服务器配置，或选择 .yml 文件导入。</p>
@@ -313,14 +317,14 @@
         <div class="route-columns">
           <div class="route-col">
             <div class="route-col-header">
-              <h3>代理域名</h3>
+              <h2>代理域名</h2>
               <span class="route-count" id="proxyListCount">0 条</span>
             </div>
             <textarea id="proxyList" class="code-editor route-editor" spellcheck="false" placeholder="# 每行一个域名，如 google.com"></textarea>
           </div>
           <div class="route-col">
             <div class="route-col-header">
-              <h3>直连域名</h3>
+              <h2>直连域名</h2>
               <span class="route-count" id="directListCount">0 条</span>
             </div>
             <textarea id="directList" class="code-editor route-editor" spellcheck="false" placeholder="# 每行一个域名，如 baidu.com"></textarea>
@@ -365,7 +369,6 @@
       <section id="sec-settings" class="section" data-section="settings">
         <div class="section-header">
           <div>
-            <p class="settings-eyebrow">SIMPLEPLANE / PREFERENCES</p>
             <h1>设置</h1>
             <p class="settings-intro">管理客户端更新，按你的方式保持最新。</p>
           </div>
@@ -377,7 +380,7 @@
                 <path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/>
               </svg>
             </div>
-            <div><h3>软件更新</h3><p>支持 HTTP / HTTPS 更新服务器，保存地址后点击“检查新版本”。</p></div>
+            <div><h2>软件更新</h2><p>支持 HTTP / HTTPS 更新服务器，保存地址后点击“检查新版本”。</p></div>
           </div>
           <form id="updateServerForm" class="settings-form" novalidate>
             <label for="updateServerUrlInput">更新服务器地址 <span>可选</span></label>
@@ -395,7 +398,7 @@
             <span id="updateServerStatus">正在读取配置…</span>
           </div>
           <div class="settings-check">
-            <div><h4>检查新版本</h4><p id="updateCheckStatus" role="status" aria-live="polite">使用已保存的更新服务器检查可用版本。</p></div>
+            <div><h3>检查新版本</h3><p id="updateCheckStatus" role="status" aria-live="polite">使用已保存的更新服务器检查可用版本。</p></div>
             <button type="button" class="btn-sm" id="btnCheckUpdate">检查更新</button>
           </div>
         </div>

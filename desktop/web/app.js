@@ -28,6 +28,8 @@ const App = (function () {
     bindActions();
     bindSubscription();
     bindGlobalKeys();
+    // 视觉层用：首屏也要把页面的识别色与导航高亮条写好。
+    switchSection(currentSection);
     await loadConfig();
     await loadTunConfig();
     await loadPresets();
@@ -153,15 +155,27 @@ const App = (function () {
 
   function switchSection(name) {
     currentSection = name;
-    $$('.nav-item').forEach(item => {
+    let activeIndex = 0;
+    $$('.nav-item').forEach((item, index) => {
       const active = item.dataset.section === name;
       item.classList.toggle('active', active);
-      if (active) item.setAttribute('aria-current', 'page');
-      else item.removeAttribute('aria-current');
+      if (active) {
+        activeIndex = index;
+        item.setAttribute('aria-current', 'page');
+      } else {
+        item.removeAttribute('aria-current');
+      }
     });
     $$('.section').forEach(s => {
       s.classList.toggle('active', s.dataset.section === name);
     });
+    // 视觉层用：当前页的识别色写在 body 上，导航高亮条写在索引上。
+    document.body.dataset.page = name;
+    const navList = $('.nav-list');
+    if (navList) {
+      navList.dataset.activeIndex = String(activeIndex);
+      navList.style.setProperty('--active-index', String(activeIndex));
+    }
     // 切换到日志页时自动加载
     if (name === 'logs') refreshLogView();
     if (name === 'settings') loadUpdateServerConfig();
@@ -425,7 +439,11 @@ const App = (function () {
         <label><input type="radio" name="selected-node" data-key="selected" ${localConfig?.selected_node_id === card.dataset.nodeId || (!localConfig?.selected_node_id && index === 0) ? 'checked' : ''}> 使用此节点</label>
         <label><input type="radio" name="preferred-node" data-key="preferred" ${(localConfig?.preferred_node_id || localConfig?.selected_node_id) === card.dataset.nodeId || (!localConfig?.selected_node_id && index === 0) ? 'checked' : ''}> 自动模式首选</label>
         <span class="server-card-title"><span class="server-index">#${index + 1}</span> ${esc(srv.host || '?')}:${srv.port || '?'}</span>
-        <button class="btn-sm btn-danger btn-remove" title="删除">×</button>
+        <button class="btn-sm btn-danger btn-remove btn-icon" title="删除" aria-label="删除节点">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
       </div>
       <div class="server-fields">
         <div class="server-field"><label>节点名称</label><input class="input" value="${escAttr(srv.name || '')}" data-key="name"></div>
@@ -1102,7 +1120,7 @@ const App = (function () {
             <polyline points="7 10 12 15 17 10"/>
             <line x1="12" y1="15" x2="12" y2="3"/>
           </svg>
-          <h3 id="updateDialogTitle">发现新版本 v${version}</h3>
+          <h2 id="updateDialogTitle">发现新版本 v${version}</h2>
         </div>
         <div class="update-dialog-body">
           <p class="update-notes">${body}</p>

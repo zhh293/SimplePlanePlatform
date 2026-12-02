@@ -1,59 +1,142 @@
-/* SimplePlane Desktop — Full Dark Theme */
+/* SimplePlane Desktop — Joy receipt theme
+   A printed receipt for a live proxy: ruled lines, stamped states, ink on
+   cool paper. Structure follows the task (Operate): the rail stays a rail,
+   every control stays where the operator expects it. */
+
 .form-row[hidden] { display: none; }
+
 :root {
-  --bg-primary: #0f1117;
-  --bg-secondary: #1a1d27;
-  --bg-card: #21242f;
-  --bg-hover: #282c3a;
-  --bg-input: #161922;
-  --text-primary: #e8eaed;
-  --text-secondary: #9aa0a6;
-  --text-muted: #8f96a3;
-  --accent: #4f8cff;
-  --accent-dim: rgba(79, 140, 255, 0.15);
-  /* Solid accent: the only fills that carry white text (nav active, primary
-     buttons). #4f8cff reaches just 3.2:1 against white, #2f5cbe reaches 6.2:1. */
-  --accent-solid: #2f5cbe;
-  --accent-solid-hover: #28509f;
-  --success: #34d399;
-  --success-dim: rgba(52, 211, 153, 0.15);
-  --warning: #fbbf24;
-  --warning-dim: rgba(251, 191, 36, 0.15);
-  --error: #f87171;
-  --error-dim: rgba(248, 113, 113, 0.15);
-  --border: #2d3140;
-  --border-light: #363b4d;
-  --radius: 10px;
-  --radius-sm: 6px;
-  --sidebar-width: 200px;
-  --shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  /* Ground: cool paper, washed with blue and amber. */
+  --bg: #edf1ef;
+  --bg-deep: #d9e2de;
+  --surface: #f9fafa;
+  --surface-2: #eef1ef;
+  --surface-3: #e3e7e5;
+
+  /* Ink. */
+  --text: #061510;
+  --soft: #1f362e;
+  --muted: #42554e;
+
+  /* Rules. */
+  --line: #a0afa9;
+  --line-strong: #223830;
+
+  /* Roles. Blue drives interaction, green confirms, amber warns,
+     oxblood fails. These stay put on every page: they mean the same thing
+     everywhere, so the operator never re-learns them. */
+  --success: #2f6b52;
+  --success-soft: #dcebe2;
+  --warning: #8a5209;
+  --warning-soft: #f6e8d3;
+  --error: #a83c34;
+  --error-soft: #f6dfdc;
+
+  --radius: 4px;
+  --radius-sm: 3px;
+  --sidebar-width: 204px;
+  /* The world seats a panel on the paper with a single hard rule under it,
+     the way a receipt sits on a counter. Not a floating soft shadow. */
+  --shadow: 0 1px 0 rgba(6, 21, 16, 0.16);
+  --shadow-lift: 0 2px 0 rgba(6, 21, 16, 0.22);
+
+  --ease-soft: cubic-bezier(0.19, 1, 0.22, 1);
+  --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-fast: 160ms;
+  --motion-medium: 260ms;
+
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+
+  /* Page identity. Each screen is a different form in the ledger, so each
+     carries its own ink; the hue owns the page's ground, its header rule,
+     its marker in the rail and its interactive controls. State colours stay
+     reserved above. */
+  --page-hue: #0069a5;
+  --page-soft: #f2f8fa;
+  --page-wash: #edf4f9;
+  --page-halo: #dbeaf2;
+
+  --h-dashboard: #0069a5;   --s-dashboard: #f2f8fa;  --w-dashboard: #edf4f9;  --x-dashboard: #dbeaf2;
+  --h-proxy: #62359c;       --s-proxy: #f7f5fa;      --w-proxy: #f4f1f8;      --x-proxy: #e9e3f1;
+  --h-tun: #00667d;         --s-tun: #f2f7f8;        --w-tun: #edf4f6;        --x-tun: #dbeaed;
+  --h-route: #a01642;        --s-route: #faf3f6;      --w-route: #f8eff2;      --x-route: #f2dee5;
+  --h-presets: #5c3a12;     --s-presets: #faf6f2;    --w-presets: #f8f3ed;    --x-presets: #ede3d6;
+  --h-logs: #3f5aa8;        --s-logs: #f6f6fa;       --w-logs: #f2f3f7;      --x-logs: #e2e5f2;
+  --h-settings: #4e5d00;    --s-settings: #f6f7f2;   --w-settings: #f3f4ed;    --x-settings: #e6e8db;
+
+  /* The terminal keeps the page's own ink, so the log strip on the log page
+     is the same violet the rail is. */
+  --ink-ground: #0e1a16;
+  --ink-text: #b8d3c6;
+  --ink-dim: #6f8d80;
+}
+
+/* The active section names the page's ink. app.js writes the page name on
+   <body> and the active rail index on the nav list, so the seven screens
+   never look like one grey sheet — and no selector here needs :has(). */
+body[data-page="dashboard"]         { --page-hue: var(--h-dashboard); --page-soft: var(--s-dashboard); --page-wash: var(--w-dashboard); --page-halo: var(--x-dashboard); }
+body[data-page="proxy-config"]      { --page-hue: var(--h-proxy); --page-soft: var(--s-proxy); --page-wash: var(--w-proxy); --page-halo: var(--x-proxy); }
+body[data-page="tun-config"]        { --page-hue: var(--h-tun); --page-soft: var(--s-tun); --page-wash: var(--w-tun); --page-halo: var(--x-tun); }
+body[data-page="route"]             { --page-hue: var(--h-route); --page-soft: var(--s-route); --page-wash: var(--w-route); --page-halo: var(--x-route); }
+body[data-page="presets"]           { --page-hue: var(--h-presets); --page-soft: var(--s-presets); --page-wash: var(--w-presets); --page-halo: var(--x-presets); }
+body[data-page="logs"]              { --page-hue: var(--h-logs); --page-soft: var(--s-logs); --page-wash: var(--w-logs); --page-halo: var(--x-logs);
+                                    --ink-ground: #101a2e; --ink-text: #ccd2ec; --ink-dim: #94a2cf; }
+body[data-page="settings"]          { --page-hue: var(--h-settings); --page-soft: var(--s-settings); --page-wash: var(--w-settings); --page-halo: var(--x-settings); }
+
+/* Interaction takes the page's ink, so a control on the route page is rose
+   and the same control on the dashboard is blue — each screen owns its own
+   vocabulary instead of every page shouting the same accent. */
+body {
+  --accent: var(--page-hue);
+  --accent-ink: var(--page-hue);
+  --accent-soft: var(--page-soft);
+  --accent-wash: var(--page-wash);
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
-/* Keyboard focus. Only the settings panel had a visible ring; every other
-   control relied on a border tint that vanishes against the dark ground.
-   Color is --accent (#4f8cff): 4.8:1 on cards, 5.2:1 on the sidebar. */
+::selection { background: var(--accent-soft); color: var(--text); }
+
 :where(button, input, select, textarea):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-/* The switch input is 0x0 and fully transparent, so its own ring would be
-   invisible. Move the ring onto the visible track instead. */
-.toggle input:focus-visible + .toggle-track {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+/* Native controls arrive in the platform's own blue, which is a different
+   blue from every one of these pages. Theme them from the page's ink. */
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"],
+progress {
+  accent-color: var(--accent);
 }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif;
-  background: var(--bg-primary);
-  color: var(--text-primary);
+  font-family: var(--sans);
+  /* Base ground without color-mix(), so a WebView that cannot parse the
+     enhanced stack below still gets the paper gradient instead of a white page. */
+  background: linear-gradient(180deg, #f2f5f3 0%, var(--bg) 56%, #e7ece9 100%);
+  color: var(--text);
   height: 100vh;
   overflow: hidden;
-  font-size: 14px;
+  font-size: 13px;
   -webkit-font-smoothing: antialiased;
+  transition: background 420ms var(--ease-soft);
+}
+
+/* Both washes carry the page's own ink, so the ground differs from screen to
+   screen instead of being one warm sheet under every page. Kept behind
+   @supports because `background` is a shorthand: one unsupported layer would
+   discard the whole declaration and leave the page ungrounded. */
+@supports (background: color-mix(in oklab, red 12%, transparent)) {
+  body {
+    background:
+      radial-gradient(circle at 16% -8%, var(--page-wash) 0%, transparent 34rem),
+      radial-gradient(circle at 92% 10%, color-mix(in oklab, var(--page-hue) 12%, transparent) 0%, transparent 26rem),
+      linear-gradient(180deg, #f2f5f3 0%, var(--bg) 56%, #e7ece9 100%);
+  }
 }
 
 .app { display: flex; height: 100vh; }
@@ -63,11 +146,11 @@ body {
    ============================================================ */
 .sidebar {
   width: var(--sidebar-width);
-  background: var(--bg-secondary);
-  border-right: 1px solid var(--border);
+  background: var(--surface);
+  border-right: 1px solid var(--line-strong);
   display: flex;
   flex-direction: column;
-  padding: 16px 0;
+  padding: 16px 0 0;
   -webkit-app-region: drag;
   flex-shrink: 0;
 }
@@ -75,45 +158,99 @@ body {
 .logo {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 16px 20px;
-  color: var(--accent);
-  font-weight: 600;
-  font-size: 15px;
+  gap: 9px;
+  padding: 0 16px 18px;
+  color: var(--soft);
+  font-weight: 800;
+  font-size: 14.5px;
+  letter-spacing: -0.01em;
 }
 
+/* The brand mark is the product's, not the page's: it keeps its ink on
+   every screen so the rail reads as one thing. */
+.logo svg { color: var(--soft); }
+
 .nav-list {
+  position: relative;
   list-style: none;
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 8px;
   -webkit-app-region: no-drag;
 }
 
+/* The active marker travels between items instead of blinking on and off.
+   app.js writes the active index; the marker slides to it. */
+.nav-list::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 8px;
+  right: 8px;
+  height: 34px;
+  z-index: 0;
+  border: 1px solid var(--page-hue);
+  border-radius: var(--radius);
+  background: var(--page-halo);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform var(--motion-medium) var(--ease-soft),
+    opacity var(--motion-fast) var(--ease-soft),
+    border-color var(--motion-medium) var(--ease-soft),
+    background var(--motion-medium) var(--ease-soft);
+}
+
+.nav-list[data-active-index]::after {
+  opacity: 1;
+  transform: translateY(calc(var(--active-index, 0) * 36px));
+}
+
 .nav-item {
-  width: calc(100% - 16px);
-  border: 0;
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 34px;
+  border: 1px solid transparent;
   background: transparent;
   font-family: inherit;
+  font-size: 13px;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 9px 16px;
-  margin: 2px 8px;
-  border-radius: 7px;
+  padding: 0 10px;
+  border-radius: var(--radius);
   cursor: pointer;
-  color: var(--text-secondary);
-  font-size: 13px;
-  /* Not `all`: it also animated the focus outline. */
-  transition: background 0.12s ease, color 0.12s ease;
+  color: var(--soft);
+  transition:
+    color var(--motion-fast) var(--ease-soft),
+    transform var(--motion-fast) var(--ease-soft);
 }
 
-.nav-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.nav-item:hover { background: var(--bg-hover); color: var(--text-primary); }
-.nav-item.active { background: var(--accent-solid); color: #ffffff; }
+.nav-item svg { flex-shrink: 0; opacity: 0.75; transition: opacity var(--motion-fast) var(--ease-soft); }
+
+.nav-item:hover { color: var(--text); background: var(--surface-2); }
+.nav-item:hover svg { opacity: 1; }
+.nav-item:active { transform: translateY(1px); }
+
+.nav-item.active {
+  color: var(--page-hue);
+  font-weight: 750;
+  background: transparent;
+}
+
+.nav-item.active svg { opacity: 1; color: var(--page-hue); }
 
 .nav-footer {
-  padding: 10px 16px;
-  color: var(--text-muted);
+  padding: 10px 16px 14px;
+  color: var(--muted);
+  font-family: var(--mono);
   font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  border-top: 1px dashed var(--line);
   -webkit-app-region: no-drag;
 }
 
@@ -123,221 +260,395 @@ body {
 .content {
   flex: 1;
   overflow-y: auto;
-  padding: 28px 32px;
+  padding: 26px 32px 32px;
 }
 
 .section { display: none; }
-/* Settings was the only page with a max-width (960px). On a 1440 window the
-   other six stretched to 1171px, so a node card's six fields each became
-   184px of empty input. Cap the reading measure for every page instead; the
-   log page keeps its full width because its terminal is the point. */
-.section.active { display: block; max-width: 1040px; }
+
+/* The reading measure stays capped on every page; the log page keeps the
+   full width because its terminal is the point. */
+.section.active { display: block; max-width: 1080px; }
+
 #sec-logs.active { max-width: none; display: flex; flex-direction: column; height: 100%; }
+
+/* The blocks arrive, they do not get clipped: a clip-path on a live control
+   shrinks its hit area while the animation runs, and the button under the
+   cursor stops responding for half a second after every page change. */
+.section.active > * { animation: receipt-print 320ms var(--ease-soft) both; }
+.section.active > *:nth-child(2) { animation-delay: 45ms; }
+.section.active > *:nth-child(3) { animation-delay: 90ms; }
+.section.active > *:nth-child(4) { animation-delay: 135ms; }
+.section.active > *:nth-child(5) { animation-delay: 180ms; }
+
+@keyframes receipt-print {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 
 .section-header {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  margin-bottom: 24px;
+  gap: 24px;
+  padding-bottom: 14px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--line-strong);
+  position: relative;
 }
 
-.section-header h1 { font-size: 20px; font-weight: 600; }
-
-/* Settings used to be a second design system: a 28px tracked heading, an
-   uppercase eyebrow above it, and a 14px-radius panel while every other page
-   used 20px headings and 6-10px radii. It now shares the page scale; only the
-   form's own layout rules (labels must not constrain the URL field) remain. */
-#sec-settings { max-width: 960px; margin: 0 auto; }
-/* Decorative kicker above the heading; the heading carries its own weight. */
-.settings-eyebrow { display: none; }
-.settings-intro { margin-top: 10px; color: var(--text-secondary); line-height: 1.6; }
-.settings-panel { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
-.settings-panel-heading { display: flex; align-items: center; gap: 16px; padding: 24px 28px; border-bottom: 1px solid var(--border); }
-/* Section marker above the panel heading. Sized and coloured from the same
-   tokens as every other surface (glyph 18px, --radius-sm, --accent-dim over
-   --border) rather than the one-off 44px tile it used to be. */
-.settings-icon {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--accent-dim);
-  color: var(--accent);
+/* The page's own ink prints the rule under its heading. */
+.section-header::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 88px;
+  height: 3px;
+  background: var(--page-hue);
+  transition: background 420ms var(--ease-soft);
 }
-.settings-panel h3 { font-size: 16px; font-weight: 600; }
-.settings-panel-heading p, .settings-check p { color: var(--text-secondary); font-size: 12px; line-height: 1.7; margin-top: 5px; }
-.settings-form { display: grid; gap: 10px; padding: 28px; }
-.settings-form label { font-size: 13px; font-weight: 500; }
-.settings-form label span { color: var(--text-muted); font-size: 11px; font-weight: 400; margin-left: 8px; }
-.settings-form .input { width: 100%; min-width: 0; min-height: 44px; padding: 11px 14px; font-family: 'Cascadia Code', Consolas, monospace; }
-.settings-form .input[aria-invalid="true"] { border-color: var(--error); }
-.settings-help { color: var(--text-secondary); font-size: 12px; line-height: 1.7; }
-.settings-error { color: var(--error); font-size: 12px; line-height: 1.6; }
-.settings-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
-.settings-panel button { min-height: 38px; padding: 8px 16px; flex-shrink: 0; font-family: inherit; }
-.settings-panel button:disabled { opacity: 0.5; cursor: wait; }
-.settings-unsaved { color: var(--warning); font-size: 12px; }
-.settings-source { display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 16px; margin: 0 28px 28px; padding: 16px; background: var(--bg-input); border: 1px solid var(--border); border-radius: 8px; font-size: 12px; line-height: 1.8; }
-.settings-source-label { color: var(--text-secondary); }
-#updateServerStatus { overflow-wrap: anywhere; }
-.settings-check { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 20px 28px; border-top: 1px solid var(--border); }
-.settings-check h4 { font-size: 13px; font-weight: 500; }
-.settings-check p { overflow-wrap: anywhere; }
-@media (max-width: 1000px) {
-  .settings-panel-heading, .settings-form, .settings-check { padding: 20px; }
-  .settings-source { margin: 0 20px 20px; grid-template-columns: 1fr; gap: 4px; }
+
+.section-header h1 {
+  font-size: 33px;
+  font-weight: 860;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
 }
 
 .section-desc {
-  color: var(--text-secondary);
-  font-size: 13px;
+  color: var(--muted);
+  font-size: 12.5px;
   margin-bottom: 16px;
-  line-height: 1.5;
+  line-height: 1.65;
+  max-width: 72ch;
 }
 
 .header-actions { display: flex; align-items: center; gap: 12px; }
 
 .change-indicator {
-  font-size: 12px;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: var(--warning);
-  background: var(--warning-dim);
-  padding: 3px 8px;
-  border-radius: 4px;
+  background: var(--warning-soft);
+  border: 1px solid var(--warning);
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
 }
 
+/* ============================================================
+   Dashboard
+   ============================================================ */
+/* Two columns: the two channels side by side, then the printed readings
+   across, then the live switch beside the control strip. */
+#sec-dashboard.active {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  grid-template-areas:
+    "head head"
+    "cards cards"
+    "stats stats"
+    "toggle control";
+  gap: 16px 20px;
+  align-content: start;
+}
+
+#sec-dashboard .section-header { grid-area: head; margin-bottom: 0; }
+.service-cards { grid-area: cards; }
+.info-grid { grid-area: stats; align-self: start; }
+.quick-actions { grid-area: control; }
+.proxy-toggle-section { grid-area: toggle; align-self: start; margin-bottom: 0; }
+
 .status-badge {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--text-muted);
+  gap: 7px;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--soft);
 }
 
 .status-badge .status-dot {
-  width: 8px; height: 8px;
+  width: 7px; height: 7px;
   border-radius: 50%;
-  background: var(--success);
+  background: var(--muted);
 }
 
-.status-badge.stopped .status-dot, .status-badge.unknown .status-dot { background: var(--text-muted); }
-.status-badge.error .status-dot, .status-indicator.error { background: var(--error); }
+.status-badge.running { border-color: var(--success); background: var(--success-soft); color: var(--success); }
+.status-badge.running .status-dot { background: var(--success); }
+.status-badge.starting { border-color: var(--warning); background: var(--warning-soft); color: var(--warning); }
+.status-badge.starting .status-dot { background: var(--warning); }
+.status-badge.stopped .status-dot, .status-badge.unknown .status-dot { background: var(--muted); }
+.status-badge.error { border-color: var(--error); background: var(--error-soft); color: var(--error); }
+.status-badge.error .status-dot { background: var(--error); }
 
 /* ============================================================
    Service Cards
    ============================================================ */
 .service-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
   gap: 14px;
-  margin-bottom: 24px;
 }
 
-.service-card {
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 16px 20px;
-  transition: border-color 0.2s;
+/* The receipt's cut-line: a double rule inset from the top edge, with a
+   gap in the middle where the paper tore. Every panel in this world wears
+   it, so it reads as stock rather than as a decoration on two screens. */
+.service-card,
+.quick-actions,
+.proxy-toggle-section,
+.server-card,
+.preset-item,
+.settings-panel {
+  position: relative;
 }
+
+.service-card::before,
+.quick-actions::before,
+.proxy-toggle-section::before,
+.server-card::before,
+.preset-item::before,
+.settings-panel::before {
+  content: "";
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  right: 12px;
+  height: 1px;
+  background: linear-gradient(90deg, var(--line-strong) 0 36%, transparent 36% 42%, var(--line-strong) 42% 100%);
+  pointer-events: none;
+}
+
+/* A receipt card: ruled edge at the top, a printed value below. The 20px top
+   padding keeps the cut-line (at 10px) clear of the title underneath it. */
+.service-card {
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  padding: 20px 20px 16px;
+  box-shadow: var(--shadow);
+  transition:
+    border-color var(--motion-medium) var(--ease-soft),
+    box-shadow var(--motion-medium) var(--ease-soft),
+    transform var(--motion-medium) var(--ease-soft);
+  animation: receipt-print 320ms var(--ease-soft) both;
+}
+
+.service-cards .service-card:nth-child(2) { animation-delay: 60ms; }
 
 .service-card.card-running { border-color: var(--success); }
 .service-card.card-starting, .service-card.card-stopping { border-color: var(--warning); }
 .service-card.card-error { border-color: var(--error); }
 
-/* app.js maps `error` onto the `stopped` dot class, so the card carried a red
-   border beside a grey dot and the label "异常". Deriving both from the card's
-   own state class keeps the three signals consistent. */
-.service-card.card-error .status-indicator {
-  background: var(--error);
-  box-shadow: 0 0 6px rgba(248, 113, 113, 0.5);
-}
-.service-card.card-error .status-label { color: var(--error); }
+.service-card.card-running { background: linear-gradient(180deg, var(--success-soft) 0%, var(--surface) 46%); }
+.service-card.card-starting, .service-card.card-stopping { background: linear-gradient(180deg, var(--warning-soft) 0%, var(--surface) 46%); }
+.service-card.card-error { background: linear-gradient(180deg, var(--error-soft) 0%, var(--surface) 46%); }
 
 .service-card-header {
   display: flex;
   justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+/* The state is stamped on the card, the way a receipt gets marked. Each
+   state carries its own keyframes name, so switching state re-lands the
+   stamp instead of letting it sit there. */
+.service-status {
+  display: inline-flex;
   align-items: center;
-  margin-bottom: 12px;
+  gap: 7px;
+  flex-shrink: 0;
+  padding: 3px 9px;
+  border: 2px solid var(--muted);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  transform: rotate(-4deg);
+  transform-origin: center;
+}
+
+.service-status .status-indicator { display: none; }
+
+.card-running .service-status {
+  border-color: var(--success);
+  color: var(--success);
+  background: var(--success-soft);
+  animation: stamp-run 260ms var(--ease-settle) both;
+}
+
+.card-starting .service-status {
+  border-color: var(--warning);
+  color: var(--warning);
+  background: var(--warning-soft);
+  animation: stamp-start 260ms var(--ease-settle) both;
+}
+
+.card-stopping .service-status {
+  border-color: var(--warning);
+  color: var(--warning);
+  background: var(--warning-soft);
+  animation: stamp-stop 260ms var(--ease-settle) both;
+}
+
+.card-error .service-status {
+  border-color: var(--error);
+  color: var(--error);
+  background: var(--error-soft);
+  animation: stamp-error 260ms var(--ease-settle) both;
+}
+
+@keyframes stamp-run {
+  0% { opacity: 0; transform: rotate(-14deg) scale(1.28); }
+  68% { opacity: 1; transform: rotate(-2deg) scale(0.95); }
+  100% { opacity: 1; transform: rotate(-4deg) scale(1); }
+}
+
+@keyframes stamp-start {
+  0% { opacity: 0; transform: rotate(-14deg) scale(1.28); }
+  68% { opacity: 1; transform: rotate(-2deg) scale(0.95); }
+  100% { opacity: 1; transform: rotate(-4deg) scale(1); }
+}
+
+@keyframes stamp-stop {
+  0% { opacity: 0; transform: rotate(-14deg) scale(1.28); }
+  68% { opacity: 1; transform: rotate(-2deg) scale(0.95); }
+  100% { opacity: 1; transform: rotate(-4deg) scale(1); }
+}
+
+@keyframes stamp-error {
+  0% { opacity: 0; transform: rotate(-14deg) scale(1.28); }
+  68% { opacity: 1; transform: rotate(-2deg) scale(0.95); }
+  100% { opacity: 1; transform: rotate(-4deg) scale(1); }
 }
 
 .service-name {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: 500;
-  font-size: 14px;
+  font-weight: 750;
+  font-size: 13.5px;
 }
 
-.service-status {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-}
+.service-name svg { color: var(--accent); }
 
 .status-indicator {
-  width: 10px; height: 10px;
+  width: 8px; height: 8px;
   border-radius: 50%;
-  background: var(--text-muted);
+  background: var(--muted);
+  flex-shrink: 0;
 }
 
-.status-indicator.running { background: var(--success); box-shadow: 0 0 6px rgba(52, 211, 153, 0.5); }
+.status-indicator.running { background: var(--success); box-shadow: 0 0 0 3px var(--success-soft); }
 .status-badge.starting .status-dot, .status-badge.stopping .status-dot,
 .status-indicator.stopping, .status-indicator.starting { background: var(--warning); animation: pulse 1.5s infinite; }
-.status-indicator.stopped { background: var(--text-muted); }
+.status-indicator.stopped { background: var(--muted); }
+.status-indicator.error { background: var(--error); box-shadow: 0 0 0 3px var(--error-soft); }
 
-@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+.service-card.card-error .status-indicator { background: var(--error); box-shadow: 0 0 0 3px var(--error-soft); }
+.service-card.card-error .status-label { color: var(--error); }
+.service-card.card-running .status-label { color: var(--success); }
+.service-card.card-starting .status-label, .service-card.card-stopping .status-label { color: var(--warning); }
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.82); }
+}
 
 .service-card-body {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: baseline;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
 }
 
-/* app.js never writes these spans, so they are always empty. Hide them rather
-   than leave an unexplained gap beside the action buttons. */
+/* app.js never writes these spans when the service is down, so the uptime
+   line is the card's printed value: it carries the reading, or nothing. */
 .service-uptime:empty { display: none; }
-.service-uptime { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.service-uptime {
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
 
 .service-actions { display: flex; gap: 6px; }
 
 /* ============================================================
    Quick Actions
    ============================================================ */
-.quick-actions { margin-bottom: 24px; }
-.quick-actions h3 { font-size: 14px; font-weight: 500; margin-bottom: 12px; color: var(--text-secondary); }
+.quick-actions {
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  padding: 20px 18px 16px;
+  box-shadow: var(--shadow);
+  position: relative;
+}
+
+.quick-actions h2 {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
 
 .action-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
 }
 
 .btn-action {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 10px 14px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  color: var(--text-secondary);
-  font-size: 13px;
+  color: var(--soft);
+  font-size: 12.5px;
+  font-weight: 650;
   cursor: pointer;
-  /* Not `all`: transitioning the outline made the focus ring fade in from the
-     UA 3px default and trap at an intermediate width. */
-  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+  transition:
+    background var(--motion-fast) var(--ease-soft),
+    border-color var(--motion-fast) var(--ease-soft),
+    color var(--motion-fast) var(--ease-soft),
+    transform var(--motion-fast) var(--ease-soft);
 }
 
-.btn-action:hover { background: var(--bg-hover); color: var(--text-primary); border-color: var(--border-light); }
-.btn-action.action-proxy:hover { border-color: var(--accent); color: var(--accent); }
-.btn-action.action-tun:hover { border-color: var(--success); color: var(--success); }
-.btn-action.action-stop:hover { border-color: var(--warning); color: var(--warning); }
-.btn-action.action-reset:hover { border-color: var(--error); color: var(--error); }
+.btn-action:hover { background: var(--accent-wash); border-color: var(--accent); color: var(--accent-ink); }
+.btn-action:active { transform: translateY(1px); }
+.btn-action:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn-action.action-proxy:hover { border-color: var(--accent); color: var(--accent-ink); background: var(--accent-wash); }
+.btn-action.action-tun:hover { border-color: var(--success); color: var(--success); background: var(--success-soft); }
+.btn-action.action-stop:hover { border-color: var(--warning); color: var(--warning); background: var(--warning-soft); }
+.btn-action.action-reset:hover { border-color: var(--error); color: var(--error); background: var(--error-soft); }
 
 /* ============================================================
    Proxy Toggle
@@ -346,122 +657,200 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 12px 18px;
-  margin-bottom: 20px;
+  gap: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  padding: 18px 18px 14px;
+  box-shadow: var(--shadow);
 }
 
-.proxy-toggle-info { display: flex; align-items: center; gap: 12px; font-size: 14px; }
-.proxy-toggle-status { font-size: 12px; color: var(--text-muted); }
+.proxy-toggle-info { display: flex; flex-direction: column; gap: 3px; font-size: 13px; font-weight: 650; }
+.proxy-toggle-status {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
 
-/* Toggle Switch */
-.toggle { position: relative; display: inline-flex; cursor: pointer; }
+/* Capsule switch: the thumb slides, the track answers in colour. */
+.toggle { position: relative; display: inline-flex; cursor: pointer; flex-shrink: 0; }
 .toggle input { position: absolute; opacity: 0; width: 0; height: 0; }
+
 .toggle-track {
-  width: 40px; height: 22px;
-  background: var(--border);
-  border-radius: 11px;
+  width: 46px; height: 26px;
+  background: var(--surface-3);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
   position: relative;
-  transition: background 0.2s;
+  transition:
+    background var(--motion-medium) var(--ease-soft),
+    border-color var(--motion-medium) var(--ease-soft),
+    box-shadow var(--motion-medium) var(--ease-soft);
 }
-.toggle input:checked + .toggle-track { background: var(--accent); }
+
+.toggle input:checked + .toggle-track {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+
+.toggle input:focus-visible + .toggle-track {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .toggle-thumb {
   position: absolute;
-  top: 2px; left: 2px;
+  top: 3px; left: 3px;
   width: 18px; height: 18px;
-  background: white;
+  background: #ffffff;
+  border: 1px solid var(--line-strong);
   border-radius: 50%;
-  transition: transform 0.2s;
+  transition: transform var(--motion-medium) var(--ease-settle);
 }
-.toggle input:checked + .toggle-track .toggle-thumb { transform: translateX(18px); }
+
+.toggle input:checked + .toggle-track .toggle-thumb {
+  transform: translateX(20px);
+  border-color: var(--accent-ink);
+}
+
+.toggle input:disabled + .toggle-track { opacity: 0.5; }
 
 /* ============================================================
    Info Grid
    ============================================================ */
 .info-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  /* Five readings in one row: the minimum window is 900px wide and the
+     dashboard's stat band gets about 640px of it, so the floor has to sit
+     under 128px or the last reading drops onto a row of its own. */
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
   gap: 10px;
 }
 
 .info-item {
-  background: var(--bg-card);
-  border: 1px solid var(--border);
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  padding: 12px 16px;
+  padding: 11px 13px;
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
-.info-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+.info-label {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
 /* Ports, counts and percentages change every poll; without tabular figures
    they shift width and the row jitters. */
-.info-value { font-size: 15px; font-weight: 500; font-family: 'SF Mono', 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+.info-value {
+  font-family: var(--mono);
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
 
 /* ============================================================
    Config Form
    ============================================================ */
-.config-form { display: flex; flex-direction: column; gap: 24px; }
+.config-form { display: flex; flex-direction: column; gap: 22px; }
 
-.form-group h3 {
-  font-size: 14px;
-  font-weight: 500;
-  margin-bottom: 14px;
-  color: var(--text-primary);
+.form-group h2 {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 12px;
   padding-bottom: 8px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--line-strong);
 }
 
 .form-group-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 14px;
+  gap: 16px;
+  margin-bottom: 12px;
   padding-bottom: 8px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--line-strong);
 }
 
-.form-group-header h3 { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
+.form-group-header h2 { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
+
+.header-btn-group { display: flex; gap: 8px; }
 
 .form-row {
-display: flex;
-align-items: center;
-gap: 14px;
-margin-bottom: 10px;
-flex-wrap: wrap;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
 }
 
 .form-hint {
-width: 100%;
-padding-left: 134px;
-font-size: 11px;
-color: var(--text-muted);
-margin-top: -4px;
+  width: 100%;
+  padding-left: 134px;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: -4px;
 }
 
 .form-row label {
   width: 120px;
-  font-size: 13px;
-  color: var(--text-secondary);
+  font-size: 12.5px;
+  color: var(--soft);
   flex-shrink: 0;
 }
 
 .input, .select {
   flex: 1;
-  padding: 7px 11px;
-  background: var(--bg-input);
-  border: 1px solid var(--border);
+  padding: 7px 10px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
-  color: var(--text-primary);
-  font-size: 13px;
+  color: var(--text);
+  font-size: 12.5px;
   font-family: inherit;
-  transition: border-color 0.15s;
+  transition:
+    border-color var(--motion-fast) var(--ease-soft),
+    background var(--motion-fast) var(--ease-soft),
+    box-shadow var(--motion-fast) var(--ease-soft);
 }
 
-.input:focus, .select:focus { border-color: var(--accent); }
+.input:hover, .select:hover { border-color: var(--accent); }
+
+/* The select's chevron is drawn by the platform, not by this stylesheet.
+   Replace it with the page's own mark. */
+/* The class selector, not the tag: `.input, .select` sets `padding` and the
+   `background` shorthand, and a tag selector loses to both. */
+.input.select, .select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 16px) calc(50% + 1px),
+    calc(100% - 11px) calc(50% + 1px);
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 30px;
+}
+.input:focus, .select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.input::placeholder { color: var(--muted); opacity: 1; }
 
 /* ============================================================
    Server Cards
@@ -469,32 +858,41 @@ margin-top: -4px;
 .server-cards-container { display: flex; flex-direction: column; gap: 12px; }
 
 .server-card {
-  /* Was --bg-input, the same colour as the .input fields inside it: six fields
-     merged into one undifferentiated block. The card sits a step above the
-     field ground so the controls read as editable regions. */
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  padding: 18px 14px 14px;
+  box-shadow: var(--shadow);
+  animation: receipt-print 280ms var(--ease-soft) both;
 }
 
 .server-card-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 10px;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed var(--line);
+  flex-wrap: wrap;
 }
 
-.server-card-title { font-size: 13px; font-weight: 500; }
+.server-card-header label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--soft);
+  cursor: pointer;
+}
+
+.server-card-title { font-family: var(--mono); font-size: 12.5px; font-weight: 800; }
 .server-index { color: var(--accent); margin-right: 6px; }
 
 .server-fields {
   display: grid;
-  /* auto-fit/minmax(140px) resolved to 5 columns at an 831px card, leaving the
-     six fields as 5+1 with a hole. Three-and-three below a wide window keeps
-     the pairing even; six across above it. */
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  gap: 10px;
 }
 
 @media (min-width: 1240px) {
@@ -507,19 +905,23 @@ margin-top: -4px;
 
 .server-field label {
   display: block;
+  font-family: var(--mono);
   font-size: 11px;
-  color: var(--text-muted);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
   margin-bottom: 4px;
 }
 
 .server-field .input, .server-field .select { width: 100%; }
 
-.node-tls { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); display: grid; gap: 10px; }
+.node-tls { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); display: grid; gap: 10px; }
 .node-tls[hidden] { display: none; }
 .node-certificate { display: flex; gap: 8px; align-items: center; }
 .node-certificate .input { min-width: 0; }
 .node-certificate .btn-sm { flex-shrink: 0; }
-.node-tls-hint { margin: 0; color: var(--text-muted); font-size: 11px; line-height: 1.6; }
+.node-tls-hint { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.6; }
 
 /* ============================================================
    Code Editor / TUN Config
@@ -530,18 +932,23 @@ margin-top: -4px;
   width: 100%;
   min-height: 400px;
   padding: 14px;
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  color: var(--text-primary);
-  font-family: 'SF Mono', 'JetBrains Mono', 'Menlo', monospace;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-family: var(--mono);
   font-size: 12px;
-  line-height: 1.6;
+  line-height: 1.7;
   resize: vertical;
   tab-size: 4;
+  transition: border-color var(--motion-fast) var(--ease-soft), box-shadow var(--motion-fast) var(--ease-soft);
 }
 
-.code-editor:focus { border-color: var(--accent); }
+.code-editor:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* The import dialog owns a shorter editor: the global .code-editor is 400px,
+   which would push the 620px modal past a 600px-tall window. */
+.modal-body .code-editor { width: 100%; min-height: 180px; margin-top: 10px; }
 
 /* ============================================================
    Route Rules
@@ -560,8 +967,22 @@ margin-top: -4px;
   margin-bottom: 8px;
 }
 
-.route-col-header h3 { font-size: 13px; font-weight: 500; }
-.route-count { font-size: 11px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.route-col-header h2 {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.route-count {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
 
 .route-editor { min-height: 300px; }
 
@@ -573,27 +994,29 @@ margin-top: -4px;
 .preset-empty {
   text-align: center;
   padding: 40px 20px;
-  color: var(--text-muted);
-  font-size: 13px;
+  color: var(--muted);
+  font-size: 12.5px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
 }
 
 .preset-item {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 12px 16px;
+  gap: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  padding: 18px 16px 12px;
+  box-shadow: var(--shadow);
+  animation: receipt-print 260ms var(--ease-soft) both;
 }
 
 .preset-info { display: flex; flex-direction: column; gap: 3px; }
-.preset-name { font-size: 14px; font-weight: 500; }
-/* app.js emits .preset-desc but the stylesheet never defined it, so the
-   description inherited the name's colour and weight: three levels collapsed
-   into one. */
-.preset-desc { font-size: 12px; color: var(--text-secondary); }
-.preset-meta { font-size: 12px; color: var(--text-muted); font-family: monospace; }
+.preset-name { font-size: 13.5px; font-weight: 750; }
+.preset-desc { font-size: 12px; color: var(--muted); }
+.preset-meta { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
 .preset-actions { display: flex; gap: 6px; }
 
 /* ============================================================
@@ -606,39 +1029,43 @@ margin-top: -4px;
 }
 
 .log-controls select {
-  padding: 4px 8px;
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  color: var(--text-primary);
-  font-size: 12px;
+  padding: 5px 30px 5px 9px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--soft);
+  font-family: var(--mono);
+  font-size: 11.5px;
 }
 
 .log-autoscroll {
-  font-size: 12px;
-  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   cursor: pointer;
 }
 
+/* The terminal is ink on dark paper: it is the one surface that stays dark,
+   so a long log reads like a printed strip instead of a light box. */
 .log-terminal {
-  background: var(--bg-input);
-  border: 1px solid var(--border);
+  background: var(--ink-ground);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius);
-  padding: 14px;
-  /* Was calc(100vh - 180px): a magic number tied to the header height and page
-     padding, leaving 420px at the 600px minimum window. Flexing the section
-     instead gives the terminal whatever height is actually left. */
+  padding: 14px 16px;
   height: auto;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  font-family: 'SF Mono', 'JetBrains Mono', 'Menlo', monospace;
-  font-size: 12px;
-  line-height: 1.7;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.8;
   margin-top: 12px;
+  color: var(--ink-text);
+  scrollbar-color: var(--ink-dim) var(--ink-ground);
 }
 
 .log-line {
@@ -647,23 +1074,20 @@ margin-top: -4px;
   padding: 1px 0;
 }
 
-.log-time { color: var(--text-muted); flex-shrink: 0; font-variant-numeric: tabular-nums; }
-/* break-all split URLs and base64 keys mid-token; break-word only wraps when a
-   token genuinely cannot fit. */
+.log-time { color: var(--ink-dim); flex-shrink: 0; font-variant-numeric: tabular-nums; }
 .log-text { white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; }
-/* app.js writes [service] into .log-level, but the class had no width or font
-   rule, so the tag sat at body font and the message column started at a ragged
-   offset. The level classes below supply the colour. */
+
 .log-level {
   display: inline-block;
   flex-shrink: 0;
   min-width: 7.5em;
-  font-family: 'SF Mono', 'JetBrains Mono', 'Menlo', monospace;
+  font-family: var(--mono);
 }
-.log-info { color: var(--text-secondary); }
-.log-success { color: var(--success); }
-.log-warning { color: var(--warning); }
-.log-error { color: var(--error); }
+
+.log-info { color: #8fb0a2; }
+.log-success { color: #6fce9f; }
+.log-warning { color: #e8b06a; }
+.log-error { color: #f08a80; }
 
 /* ============================================================
    Buttons
@@ -671,42 +1095,62 @@ margin-top: -4px;
 .btn-sm {
   padding: 5px 10px;
   font-size: 12px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--bg-card);
-  color: var(--text-secondary);
+  font-weight: 650;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--soft);
   cursor: pointer;
-  /* Not `all`: it animated the focus outline too, so the ring started at the
-     UA's 3px in the button's text colour and never settled on the 2px accent. */
-  transition: background 0.12s, color 0.12s, border-color 0.12s;
+  transition:
+    background var(--motion-fast) var(--ease-soft),
+    color var(--motion-fast) var(--ease-soft),
+    border-color var(--motion-fast) var(--ease-soft),
+    transform var(--motion-fast) var(--ease-soft);
 }
 
-.btn-sm:hover { background: var(--bg-hover); color: var(--text-primary); }
+.btn-sm:hover { background: var(--accent-wash); border-color: var(--accent); color: var(--accent-ink); }
+
+/* An icon button is square and carries a drawn mark, not a glyph. */
+.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+}
+
+.btn-icon svg { width: 14px; height: 14px; }
+.btn-sm:active { transform: translateY(1px); }
 .btn-sm.btn-start { border-color: var(--success); color: var(--success); }
-.btn-sm.btn-start:hover { background: var(--success-dim); }
+.btn-sm.btn-start:hover { background: var(--success-soft); }
 .btn-sm.btn-stop { border-color: var(--error); color: var(--error); }
-.btn-sm.btn-stop:hover { background: var(--error-dim); }
+.btn-sm.btn-stop:hover { background: var(--error-soft); }
 .btn-sm.btn-restart { border-color: var(--accent); color: var(--accent); }
-.btn-sm.btn-restart:hover { background: var(--accent-dim); }
+.btn-sm.btn-restart:hover { background: var(--accent-soft); }
 .btn-sm.btn-danger { border-color: var(--error); color: var(--error); }
-.btn-sm.btn-danger:hover { background: var(--error-dim); }
+.btn-sm.btn-danger:hover { background: var(--error-soft); }
 .btn-sm.btn-add { border-color: var(--accent); color: var(--accent); }
-.btn-sm.btn-add:hover { background: var(--accent-dim); }
+.btn-sm.btn-add:hover { background: var(--accent-soft); }
 
 .btn-save {
-  padding: 7px 18px;
-  background: var(--accent-solid);
-  color: #ffffff;
-  border: none;
+  padding: 8px 18px;
+  background: var(--soft);
+  color: #f6faf8;
+  border: 1px solid var(--soft);
   border-radius: var(--radius-sm);
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 12.5px;
+  font-weight: 750;
   cursor: pointer;
-  transition: background 0.15s;
+  transition:
+    background var(--motion-fast) var(--ease-soft),
+    transform var(--motion-fast) var(--ease-soft),
+    box-shadow var(--motion-fast) var(--ease-soft);
 }
 
-.btn-save:hover { background: var(--accent-solid-hover); }
-.btn-save:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-save:hover { background: #14271f; box-shadow: var(--shadow); }
+.btn-save:active { transform: translateY(1px); }
+.btn-save:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* ============================================================
    Toast Notifications
@@ -718,32 +1162,43 @@ margin-top: -4px;
   z-index: 9999;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   pointer-events: none;
 }
 
 .toast {
-  padding: 10px 16px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  font-size: 13px;
-  color: var(--text-primary);
-  box-shadow: var(--shadow);
-  animation: toastIn 0.2s ease;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  font-size: 12.5px;
+  color: var(--text);
+  box-shadow: var(--shadow-lift);
+  animation: toast-in 260ms var(--ease-soft) both;
   max-width: 340px;
   pointer-events: auto;
 }
 
-.toast.success { border-left: 3px solid var(--success); }
-.toast.error { border-left: 3px solid var(--error); }
-.toast.warning { border-left: 3px solid var(--warning); }
-.toast.info { border-left: 3px solid var(--accent); }
-.toast.leaving { opacity: 0; transform: translateX(20px); transition: all 0.2s; }
+.toast.success { border-color: var(--success); background: var(--success-soft); color: var(--success); }
+.toast.error { border-color: var(--error); background: var(--error-soft); color: var(--error); }
+.toast.warning { border-color: var(--warning); background: var(--warning-soft); color: var(--warning); }
+.toast.info { border-color: var(--accent); background: var(--accent-wash); color: var(--accent-ink); }
+/* The toast slides in from the right and prints itself; the exit slides it
+   back out. `all` would restart the entrance animation on the way out. */
+.toast.leaving {
+  opacity: 0;
+  transform: translateX(16px);
+  animation: toast-out 200ms var(--ease-soft) both;
+}
 
-@keyframes toastIn {
-  from { transform: translateX(100%); opacity: 0; }
-  to { transform: translateX(0); opacity: 1; }
+@keyframes toast-in {
+  from { opacity: 0; transform: translateX(16px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes toast-out {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(16px); }
 }
 
 /* ============================================================
@@ -752,42 +1207,178 @@ margin-top: -4px;
 .modal { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; }
 dialog:not([open]) { display: none; }
 dialog.modal, dialog.update-overlay { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background-color: transparent; color: inherit; }
-.update-overlay::backdrop { background: rgba(0,0,0,.6); }
-.modal-overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.5); }
+.update-overlay::backdrop { background: rgba(6, 21, 16, 0.45); }
+.modal-overlay { position: absolute; inset: 0; background: rgba(6, 21, 16, 0.4); }
+
 .modal-content {
   position: relative;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius);
-  width: 520px;
-  max-height: 80vh;
+  max-width: 620px;
+  width: calc(100vw - 48px);
+  max-height: 85vh;
   overflow-y: auto;
-  box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  box-shadow: var(--shadow-lift);
+  animation: modal-in 240ms var(--ease-soft) both;
 }
-#nodeConfirmation {
-  margin: auto; max-width: min(420px, 90vw); padding: 20px;
-  border: 1px solid var(--border); border-radius: var(--radius);
-  background: var(--bg-card); color: var(--text-primary); overflow-wrap: anywhere;
+
+@keyframes modal-in {
+  from { opacity: 0; transform: translateY(-8px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
-#nodeConfirmation::backdrop { background: rgba(0,0,0,.5); }
+
 .modal-header {
   display: flex;
-  align-items: center;
   justify-content: space-between;
+  align-items: center;
   padding: 14px 18px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--line-strong);
 }
-.modal-header h3 { font-size: 15px; font-weight: 600; }
+
+.modal-header h2 { font-size: 14px; font-weight: 750; }
+
 .modal-body { padding: 18px; }
-.modal-body .code-editor { width: 100%; min-height: 180px; margin-top: 10px; }
+
 .modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+#nodeConfirmation {
+  margin: auto;
+  max-width: min(420px, 90vw);
+  padding: 20px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  overflow-wrap: anywhere;
+  box-shadow: var(--shadow-lift);
+}
+
+#nodeConfirmation::backdrop { background: rgba(6, 21, 16, 0.4); }
+
+/* ============================================================
+   Settings
+   ============================================================ */
+#sec-settings { max-width: 760px; margin: 0 auto; }
+
+.settings-intro { margin-top: 10px; color: var(--muted); line-height: 1.6; }
+
+.settings-panel {
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.settings-panel-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.settings-panel-heading h2 { font-size: 14px; font-weight: 750; margin-bottom: 4px; }
+.settings-panel-heading p { font-size: 12.5px; color: var(--muted); line-height: 1.6; }
+
+/* Section marker: a stamped square in the panel's own ink. */
+.settings-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.settings-form {
+  display: grid;
+  gap: 8px;
+  padding: 20px 24px;
+}
+
+.settings-form label {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.settings-form label span { color: var(--line-strong); }
+.settings-form .input[aria-invalid="true"] { border-color: var(--error); }
+.settings-help { color: var(--muted); font-size: 12px; line-height: 1.7; }
+.settings-error { color: var(--error); font-size: 12px; line-height: 1.6; }
+.settings-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+.settings-panel button { min-height: 36px; padding: 0 14px; flex-shrink: 0; font-family: inherit; }
+.settings-panel button:disabled { opacity: 0.45; cursor: wait; }
+.settings-unsaved {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--warning);
+}
+
+.settings-source {
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr);
+  gap: 16px;
+  margin: 0 24px 24px;
+  padding: 14px;
+  background: var(--surface-2);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.settings-source-label {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+#updateServerStatus { overflow-wrap: anywhere; }
+
+.settings-check {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-top: 14px;
+  gap: 24px;
+  padding: 18px 24px;
+  border-top: 1px solid var(--line-strong);
 }
-.btn-file { cursor: pointer; }
-.header-btn-group { display: flex; gap: 8px; }
+
+.settings-check h3 { font-size: 13px; font-weight: 750; }
+.settings-check p { overflow-wrap: anywhere; color: var(--muted); font-size: 12.5px; }
+
+@media (max-width: 1000px) {
+  .settings-panel-heading, .settings-form, .settings-check { padding: 16px 18px; }
+  .settings-source { margin: 0 18px 18px; grid-template-columns: 1fr; gap: 4px; }
+}
+
+/* ============================================================
+   Subscription panel
+   ============================================================ */
+#subscriptionPanel { padding: 16px; margin: 12px 0; border: 1px solid var(--line-strong); border-radius: var(--radius); }
+#subscriptionPanel[hidden], #subscriptionPanel [hidden] { display: none; }
+#subscriptionQr { display: block; margin: 12px 0; background: white; image-rendering: pixelated; }
+#subscriptionCode { display: block; margin: 10px 0 16px; font: 800 1.2rem var(--mono); letter-spacing: .08em; }
 
 /* ============================================================
    Update Dialog
@@ -799,77 +1390,61 @@ dialog.modal, dialog.update-overlay { width: 100%; height: 100%; max-width: none
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(4px);
+  background: rgba(6, 21, 16, 0.45);
 }
 
 .update-dialog {
-  background: var(--bg-card);
-  border: 1px solid var(--border);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius);
   width: 420px;
   max-width: 90vw;
-  padding: 24px;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.4);
-  animation: updateDialogIn 0.2s ease;
-}
-
-@keyframes updateDialogIn {
-  from { transform: scale(0.95) translateY(10px); opacity: 0; }
-  to { transform: scale(1) translateY(0); opacity: 1; }
+  padding: 22px;
+  box-shadow: var(--shadow-lift);
+  animation: modal-in 240ms var(--ease-soft) both;
 }
 
 .update-dialog-header {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 16px;
+  gap: 10px;
+  margin-bottom: 14px;
   color: var(--accent);
 }
 
-.update-dialog-header h3 {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.update-dialog-body {
-  margin-bottom: 20px;
-}
+.update-dialog-header h2 { font-size: 15px; font-weight: 750; color: var(--text); }
+.update-dialog-body { margin-bottom: 18px; }
 
 .update-notes {
-  font-size: 13px;
-  color: var(--text-secondary);
-  line-height: 1.6;
+  font-size: 12.5px;
+  color: var(--soft);
+  line-height: 1.65;
   max-height: 150px;
   overflow-y: auto;
   white-space: pre-wrap;
 }
 
-.update-dialog-progress {
-  margin-bottom: 20px;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 12px;
-}
-
+.update-dialog-progress { margin-bottom: 18px; display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
 .update-dialog-progress[hidden] { display: none; }
 .update-dialog-actions[hidden] { display: none; }
 
+/* The unknown-size download reads as a travelling segment rather than a
+   loop: it crosses the bar, then the next one starts behind it. */
 .update-progress-fill.indeterminate {
   width: 30%;
-  animation: update-loading 1.5s ease-in-out infinite alternate;
+  animation: update-loading 1.6s var(--ease-soft) infinite;
 }
+
 @keyframes update-loading {
-  from { transform: translateX(0); }
-  to { transform: translateX(230%); }
+  from { transform: translateX(-110%); }
+  to { transform: translateX(360%); }
 }
 
 .update-progress-bar {
   width: 100%;
   height: 6px;
-  background: var(--bg-input);
+  background: var(--surface-3);
+  border: 1px solid var(--line);
   border-radius: 3px;
   overflow: hidden;
 }
@@ -879,36 +1454,29 @@ dialog.modal, dialog.update-overlay { width: 100%; height: 100%; max-width: none
   width: 0%;
   background: var(--accent);
   border-radius: 3px;
-  transition: width 0.3s ease;
+  transition: width 0.3s var(--ease-soft);
 }
 
 .update-progress-text {
-  font-size: 12px;
-  color: var(--text-secondary);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
   min-width: 60px;
   text-align: left;
   overflow-wrap: anywhere;
 }
 
-.update-dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-}
+.update-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; }
 
 /* ============================================================
    Scrollbar
    ============================================================ */
-::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
-#subscriptionPanel { padding: 16px; margin: 12px 0; border: 1px solid currentColor; border-radius: 8px; }
-#subscriptionPanel[hidden], #subscriptionPanel [hidden] { display: none; }
-#subscriptionQr { display: block; margin: 12px 0; background: white; image-rendering: pixelated; }
-#subscriptionCode { display: block; margin: 10px 0 16px; font: 600 1.2rem monospace; letter-spacing: .08em; }
+::-webkit-scrollbar-thumb { background: var(--line); border: 3px solid transparent; background-clip: content-box; border-radius: 6px; }
+::-webkit-scrollbar-thumb:hover { background: var(--muted); background-clip: content-box; }
 
-<<<<<<< HEAD
 /* ============================================================
    Reduced motion
    ============================================================ */
@@ -921,8 +1489,5 @@ dialog.modal, dialog.update-overlay { width: 100%; height: 100%; max-width: none
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-=======
-@media (prefers-reduced-motion: reduce) {
   .status-indicator, .status-badge .status-dot { animation: none; }
->>>>>>> upstream/main
 }

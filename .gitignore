@@ -62,3 +62,7 @@ android-app/app/src/main/jniLibs/
 
 # === Rust 数据面 crate（plane-core）构建产物 ===
 plane-core/target/
+
+# === 设计评审产物（本地生成，非源码） ===
+.build/
+.impeccable/
