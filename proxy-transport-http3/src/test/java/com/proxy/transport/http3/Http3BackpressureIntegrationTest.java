@@ -42,11 +42,17 @@ class Http3BackpressureIntegrationTest {
             assertTrue(serverHandler.paused.await(5, TimeUnit.SECONDS), "Server did not pause its stream");
 
             CountDownLatch writableAgain = new CountDownLatch(1);
+            // Writes are submitted to the QUIC event loop, so writability changes
+            // asynchronously. Yield after each send instead of racing the loop.
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
             boolean throttled = false;
-            for (int i = 0; i < 256 && !throttled; i++) {
+            while (!throttled && System.nanoTime() < deadline) {
                 client.send(ProxyMessage.builder().streamId(7L)
                         .type(ProxyMessage.MessageType.DATA).data(new byte[8192]).build());
-                throttled = !client.isWritable(7L);
+                for (int retry = 0; retry < 20 && !throttled; retry++) {
+                    throttled = !client.isWritable(7L);
+                    if (!throttled) Thread.sleep(5);
+                }
             }
             assertTrue(throttled, "Client kept writing while the receiver was not reading");
             client.whenWritable(7L, writableAgain::countDown);
