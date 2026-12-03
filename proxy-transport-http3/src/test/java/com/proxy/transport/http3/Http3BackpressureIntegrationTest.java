@@ -1,0 +1,93 @@
+package com.proxy.transport.http3;
+
+import com.proxy.common.model.ProxyMessage;
+import com.proxy.common.model.URL;
+import com.proxy.common.transport.MessageHandler;
+import io.netty.channel.ChannelHandler;
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.ChannelInboundHandlerAdapter;
+import org.junit.jupiter.api.Test;
+
+import java.net.DatagramSocket;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** Exercises backpressure across a real native QUIC loopback connection. */
+class Http3BackpressureIntegrationTest {
+    @Test void pausedReceiverMakesTheStreamUnwritableUntilItReadsAgain() throws Exception {
+        Http3LoopbackIntegrationTest.TestCertificates certificate =
+                Http3LoopbackIntegrationTest.TestCertificates.create();
+        int port;
+        try (DatagramSocket socket = new DatagramSocket(0)) { port = socket.getLocalPort(); }
+        PausingHandler serverHandler = new PausingHandler();
+        Http3Server server = null;
+        Http3Client client = null;
+        try {
+            URL serverUrl = new URL("proxy", "localhost", port)
+                    .addParameter("cipher", "none")
+                    .addParameter("http3.initialStreamWindow", 65536L)
+                    .addParameter("http3.certificateFile", certificate.certificate().getAbsolutePath())
+                    .addParameter("http3.privateKeyFile", certificate.privateKey().getAbsolutePath());
+            server = new Http3Server(serverUrl, serverHandler);
+            server.start();
+
+            URL clientUrl = new URL("proxy", "localhost", port)
+                    .addParameter("cipher", "none")
+                    .addParameter("http3.caFile", certificate.ca().getAbsolutePath());
+            client = new Http3Client(clientUrl, new IgnoringHandler());
+            client.send(ProxyMessage.builder().streamId(7L).type(ProxyMessage.MessageType.CONNECT)
+                    .data(new byte[]{1}).build());
+            assertTrue(serverHandler.paused.await(5, TimeUnit.SECONDS), "Server did not pause its stream");
+
+            CountDownLatch writableAgain = new CountDownLatch(1);
+            boolean throttled = false;
+            for (int i = 0; i < 256 && !throttled; i++) {
+                client.send(ProxyMessage.builder().streamId(7L)
+                        .type(ProxyMessage.MessageType.DATA).data(new byte[8192]).build());
+                throttled = !client.isWritable(7L);
+            }
+            assertTrue(throttled, "Client kept writing while the receiver was not reading");
+            client.whenWritable(7L, writableAgain::countDown);
+
+            serverHandler.resumeReading();
+            assertTrue(writableAgain.await(10, TimeUnit.SECONDS), "Drain signal was never delivered");
+        } finally {
+            if (client != null) client.close();
+            if (server != null) server.close();
+            certificate.delete();
+        }
+    }
+
+    @ChannelHandler.Sharable
+    private static final class PausingHandler extends ChannelInboundHandlerAdapter implements MessageHandler {
+        private final CountDownLatch paused = new CountDownLatch(1);
+        private volatile ChannelHandlerContext stream;
+
+        @Override public void channelRead(ChannelHandlerContext ctx, Object message) {
+            if (message instanceof ProxyMessage && paused.getCount() > 0) {
+                stream = ctx;
+                ctx.channel().config().setAutoRead(false);
+                paused.countDown();
+            }
+        }
+
+        void resumeReading() {
+            ChannelHandlerContext ctx = stream;
+            if (ctx != null) ctx.channel().config().setAutoRead(true);
+        }
+
+        @Override public void onMessage(ProxyMessage message) { }
+        @Override public void onError(Throwable cause) { }
+        @Override public void onDisconnected() { }
+    }
+
+    @ChannelHandler.Sharable
+    private static final class IgnoringHandler extends ChannelInboundHandlerAdapter implements MessageHandler {
+        @Override public void channelRead(ChannelHandlerContext ctx, Object message) { }
+        @Override public void onMessage(ProxyMessage message) { }
+        @Override public void onError(Throwable cause) { }
+        @Override public void onDisconnected() { }
+    }
+}

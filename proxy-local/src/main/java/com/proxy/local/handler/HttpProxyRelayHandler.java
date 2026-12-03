@@ -49,6 +49,7 @@ public class HttpProxyRelayHandler extends ChannelInboundHandlerAdapter {
     private final int targetPort;
     private final long streamId;
     private final StreamChannelRegistry streamRegistry = StreamChannelRegistry.getInstance();
+    private final RelayBackpressure backpressure;
 
     /** 重写后的首条 HTTP 请求，发送后置 null 以帮助 GC 回收 */
     private byte[] initialRequest;
@@ -70,6 +71,7 @@ public class HttpProxyRelayHandler extends ChannelInboundHandlerAdapter {
         this.targetPort = targetPort;
         this.streamId = streamId;
         this.initialRequest = initialRequest;
+        this.backpressure = new RelayBackpressure(invoker, streamId);
     }
 
     /**
@@ -158,6 +160,7 @@ public class HttpProxyRelayHandler extends ChannelInboundHandlerAdapter {
                 ctx.close();
             }
         });
+        backpressure.afterSend(ctx);
     }
 
     /**

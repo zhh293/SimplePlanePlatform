@@ -121,4 +121,17 @@ public final class StickyClusterInvoker implements ClusterInvoker {
         Invoker selected = currentInvoker;
         return selected == null ? 0 : selected.getActiveCount();
     }
+
+    /** No current invoker means no backpressure; dispatch itself reports unavailability. */
+    @Override
+    public boolean isWritable(long streamId) {
+        Invoker selected = currentInvoker;
+        return selected == null || selected.isWritable(streamId);
+    }
+
+    @Override
+    public void whenWritable(long streamId, Runnable listener) {
+        Invoker selected = currentInvoker;
+        if (selected != null) selected.whenWritable(streamId, listener);
+    }
 }

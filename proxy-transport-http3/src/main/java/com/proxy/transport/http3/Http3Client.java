@@ -34,6 +34,10 @@ import java.util.concurrent.atomic.AtomicLong;
 public final class Http3Client implements Client {
     private static final Logger log = LoggerFactory.getLogger(Http3Client.class);
 
+    /** Upstream pauses once a stream holds this many unsent bytes. */
+    static final long BACKPRESSURE_HIGH_WATERMARK = 1024 * 1024;
+    private static final long BACKPRESSURE_LOW_WATERMARK = 256 * 1024;
+
     private final AtomicLong receivedMessages = new AtomicLong();
     private final AtomicLong submittedMessages = new AtomicLong();
     private final URL url;
@@ -192,6 +196,32 @@ public final class Http3Client implements Client {
                 write(state, channel, message);
             }
         }
+        notifyWritable(state);
+    }
+
+    /** Hands the queued pause listener back to the producer once the stream has drained. */
+    private void notifyWritable(Http3StreamState state) {
+        Runnable listener;
+        synchronized (state) {
+            listener = state.writabilityListener;
+            if (listener == null || state.pendingBytes >= BACKPRESSURE_LOW_WATERMARK
+                    || state.phase != Http3StreamState.Phase.READY
+                    || state.channel == null || !state.channel.isActive()
+                    || !state.channel.isWritable()) {
+                return;
+            }
+            state.writabilityListener = null;
+        }
+        listener.run();
+    }
+
+    /** Package-visible so backpressure decisions can be tested without native QUIC. */
+    static boolean hasCapacity(Http3StreamState state) {
+        synchronized (state) {
+            if (state.pendingBytes >= BACKPRESSURE_HIGH_WATERMARK) return false;
+            if (state.phase != Http3StreamState.Phase.READY) return true;
+            return state.channel != null && state.channel.isActive() && state.channel.isWritable();
+        }
     }
 
     private void write(Http3StreamState state, QuicStreamChannel channel, ProxyMessage message) {
@@ -233,6 +263,7 @@ public final class Http3Client implements Client {
         }
         streams.remove(state.streamId, state);
         if (notify) messageHandler.onStreamClosed(state.streamId, null);
+        signalListener(state);
     }
 
     private void failStream(Http3StreamState state, Throwable cause) {
@@ -252,6 +283,7 @@ public final class Http3Client implements Client {
                     .addListener(ignored -> channel.close());
         }
         messageHandler.onStreamClosed(state.streamId, cause);
+        signalListener(state);
         if (expectedClose) log.debug("UDP stream {} closed by caller", state.streamId);
         else log.warn("HTTP/3 stream {} failed locally: {}", state.streamId,
                     cause != null ? cause.getMessage() : "unknown");
@@ -354,6 +386,32 @@ public final class Http3Client implements Client {
     @Override
     public boolean isAvailable() {
         return !closed.get() && connection.isActive();
+    }
+
+    @Override
+    public boolean isWritable(long streamId) {
+        Http3StreamState state = streams.get(streamId);
+        return state == null || hasCapacity(state);
+    }
+
+    @Override
+    public void whenWritable(long streamId, Runnable listener) {
+        Http3StreamState state = streams.get(streamId);
+        if (state == null || listener == null) return;
+        synchronized (state) {
+            state.writabilityListener = listener;
+        }
+        // The stream may have drained between the isWritable check and this call.
+        flushPending(state);
+    }
+
+    private static void signalListener(Http3StreamState state) {
+        Runnable listener;
+        synchronized (state) {
+            listener = state.writabilityListener;
+            state.writabilityListener = null;
+        }
+        if (listener != null) listener.run();
     }
 
     @Override

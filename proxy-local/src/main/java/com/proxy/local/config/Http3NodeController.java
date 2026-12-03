@@ -191,6 +191,14 @@ public final class Http3NodeController implements AutoCloseable {
                             public CompletableFuture<Response> invoke(Invocation invocation) { return observe(node, invocation); }
                             public boolean isAvailable() { return node.raw != null && node.raw.isAvailable(); }
                             public int getActiveCount() { return node.raw == null ? 0 : node.raw.getActiveCount(); }
+                            public boolean isWritable(long streamId) {
+                                ClientInvoker raw = node.raw;
+                                return raw == null || raw.isWritable(streamId);
+                            }
+                            public void whenWritable(long streamId, Runnable listener) {
+                                ClientInvoker raw = node.raw;
+                                if (raw != null) raw.whenWritable(streamId, listener);
+                            }
                         }, ExtensionLoader.getLoader(Filter.class).getActivateExtensions("client"));
                         refreshMembers();
                         if (!automatic()) {

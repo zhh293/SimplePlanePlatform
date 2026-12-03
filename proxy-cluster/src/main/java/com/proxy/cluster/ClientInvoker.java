@@ -90,6 +90,16 @@ public class ClientInvoker implements Invoker, AutoCloseable {
     }
 
     @Override
+    public boolean isWritable(long streamId) {
+        return exchangeClient.isWritable(streamId);
+    }
+
+    @Override
+    public void whenWritable(long streamId, Runnable listener) {
+        exchangeClient.whenWritable(streamId, listener);
+    }
+
+    @Override
     public int getActiveCount() {
         return activeCount.get();
     }

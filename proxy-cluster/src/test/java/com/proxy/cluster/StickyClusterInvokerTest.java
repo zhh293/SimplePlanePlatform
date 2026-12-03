@@ -15,9 +15,11 @@ import static org.junit.jupiter.api.Assertions.*;
 class StickyClusterInvokerTest {
     private static final class Connection implements Invoker {
         int calls, activeCalls;
-        boolean available = true;
+        boolean available = true, writable = true;
         RuntimeException failure;
         Invocation last;
+        long writabilityStream = -1;
+        Runnable writabilityListener;
         CompletableFuture<Response> result = CompletableFuture.completedFuture(Response.ok());
         public CompletableFuture<Response> invoke(Invocation invocation) {
             calls++;
@@ -27,6 +29,11 @@ class StickyClusterInvokerTest {
         }
         public boolean isAvailable() { return available; }
         public int getActiveCount() { return activeCalls; }
+        public boolean isWritable(long streamId) { writabilityStream = streamId; return writable; }
+        public void whenWritable(long streamId, Runnable listener) {
+            writabilityStream = streamId;
+            writabilityListener = listener;
+        }
     }
 
     private static Invocation message(long id, MessageType type) {
@@ -219,6 +226,24 @@ class StickyClusterInvokerTest {
             threads.shutdownNow();
             assertTrue(threads.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS));
         }
+    }
+
+    @Test void writabilityDelegatesToCurrentWithoutTouchingStandbys() {
+        Connection current = new Connection(), standby = new Connection();
+        StickyClusterInvoker cluster = cluster(current, current, standby);
+        current.writable = false;
+        assertFalse(cluster.isWritable(13));
+        assertEquals(13, current.writabilityStream);
+        assertEquals(-1, standby.writabilityStream);
+
+        Runnable listener = () -> { };
+        cluster.whenWritable(13, listener);
+        assertSame(listener, current.writabilityListener);
+
+        cluster.setCurrentInvoker(null);
+        assertTrue(cluster.isWritable(13), "No current invoker means no stream to throttle");
+        cluster.whenWritable(13, listener);
+        assertNull(standby.writabilityListener);
     }
 
     @Test void activeInvocationCountDelegatesToCurrentRatherThanCountingStreams() {

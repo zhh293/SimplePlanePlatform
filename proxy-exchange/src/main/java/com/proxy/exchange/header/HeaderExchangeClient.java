@@ -132,6 +132,16 @@ public class HeaderExchangeClient implements ExchangeClient {
     }
 
     @Override
+    public boolean isWritable(long streamId) {
+        return client.isWritable(streamId);
+    }
+
+    @Override
+    public void whenWritable(long streamId, Runnable listener) {
+        client.whenWritable(streamId, listener);
+    }
+
+    @Override
     public void setStreamClosedListener(java.util.function.LongConsumer listener) {
         if (exchangeHandler != null) exchangeHandler.setStreamClosedListener(listener);
     }
