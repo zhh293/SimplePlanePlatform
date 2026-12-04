@@ -16,6 +16,8 @@ final class Http3StreamState {
     volatile QuicStreamChannel channel;
     volatile Phase phase = Phase.OPENING;
     long pendingBytes;
+    /** One-shot resume signal for an upstream producer paused by backpressure. */
+    volatile Runnable writabilityListener;
 
     Http3StreamState(long streamId) {
         this.streamId = streamId;

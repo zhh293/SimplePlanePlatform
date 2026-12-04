@@ -37,4 +37,30 @@ public interface Invoker {
     default int getActiveCount() {
         return 0;
     }
+
+    /**
+     * 指定 stream 是否还能接收上行数据
+     * <p>
+     * 传输层据此向上游提供背压；默认始终可写。
+     * </p>
+     *
+     * @param streamId 业务 stream ID
+     * @return true 表示可继续写入
+     */
+    default boolean isWritable(long streamId) {
+        return true;
+    }
+
+    /**
+     * 注册 stream 恢复可写时的一次性回调
+     * <p>
+     * 回调可能运行在传输层 IO 线程，调用方需切换到自己的 event loop。
+     * 默认忽略。
+     * </p>
+     *
+     * @param streamId 业务 stream ID
+     * @param listener 恢复回调
+     */
+    default void whenWritable(long streamId, Runnable listener) {
+    }
 }

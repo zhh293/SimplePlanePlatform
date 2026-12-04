@@ -25,6 +25,12 @@ public interface ExchangeClient {
     default void setDatagramRegistry(ConcurrentHashMap<Long, DatagramReceiver> receivers) { }
     default void setStreamClosedListener(java.util.function.LongConsumer listener) { }
 
+    /** 指定 stream 是否还有发送余量；默认始终可写。 */
+    default boolean isWritable(long streamId) { return true; }
+
+    /** 注册 stream 恢复可写时的一次性回调；回调线程由实现决定。 */
+    default void whenWritable(long streamId, Runnable listener) { }
+
     /**
      * 发送请求并等待响应（控制面：CONNECT/DISCONNECT）
      * <p>

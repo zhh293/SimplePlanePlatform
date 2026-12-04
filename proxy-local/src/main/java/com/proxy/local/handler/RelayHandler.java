@@ -35,12 +35,14 @@ public class RelayHandler extends ChannelInboundHandlerAdapter {
     private final int targetPort;
     private final long streamId;
     private final StreamChannelRegistry streamRegistry = StreamChannelRegistry.getInstance();
+    private final RelayBackpressure backpressure;
 
     public RelayHandler(Invoker invoker, String targetHost, int targetPort, long streamId) {
         this.invoker = invoker;
         this.targetHost = targetHost;
         this.targetPort = targetPort;
         this.streamId = streamId;
+        this.backpressure = new RelayBackpressure(invoker, streamId);
     }
 
     @Override
@@ -73,6 +75,7 @@ public class RelayHandler extends ChannelInboundHandlerAdapter {
                 }
                 // 成功时无需处理：目标站点的回包由远程推送 + ExchangeHandler.handlePush() 写回
             });
+            backpressure.afterSend(ctx);
         } finally {
             buf.release();
         }

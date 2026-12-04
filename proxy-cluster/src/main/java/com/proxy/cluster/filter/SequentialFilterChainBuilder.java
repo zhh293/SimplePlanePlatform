@@ -65,5 +65,15 @@ public class SequentialFilterChainBuilder implements FilterChainBuilder {
         public int getActiveCount() {
             return next.getActiveCount();
         }
+
+        @Override
+        public boolean isWritable(long streamId) {
+            return next.isWritable(streamId);
+        }
+
+        @Override
+        public void whenWritable(long streamId, Runnable listener) {
+            next.whenWritable(streamId, listener);
+        }
     }
 }

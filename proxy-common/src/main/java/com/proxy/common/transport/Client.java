@@ -67,4 +67,26 @@ public interface Client {
     default void closeStream(long streamId) {
         // 默认空操作
     }
+
+    /**
+     * 指定 stream 是否还有发送余量
+     * <p>
+     * 传输层用它向上游提供背压；默认始终可写。
+     * </p>
+     *
+     * @param streamId 业务 stream ID
+     * @return true 表示可继续写入
+     */
+    default boolean isWritable(long streamId) {
+        return true;
+    }
+
+    /**
+     * 注册 stream 恢复可写时的一次性回调
+     *
+     * @param streamId 业务 stream ID
+     * @param listener 恢复回调
+     */
+    default void whenWritable(long streamId, Runnable listener) {
+    }
 }
