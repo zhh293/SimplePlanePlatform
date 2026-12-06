@@ -6,6 +6,7 @@ import com.proxy.common.filter.Response;
 import com.proxy.common.model.ProxyMessage;
 import com.proxy.common.transport.FlowPermit;
 import com.proxy.common.transport.MessageHandler;
+import com.proxy.exchange.backpressure.WritabilityReadGate;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
@@ -191,7 +192,7 @@ public class ExchangeHandler extends SimpleChannelInboundHandler<ProxyMessage> i
             if (invoker != null) {
                 handleServerData(ctx, message, permit);
             } else {
-                handlePush(message);
+                handlePush(ctx, message);
                 permit.release();  // 客户端路径：NOOP，无实际操作
             }
         }
@@ -303,7 +304,7 @@ public class ExchangeHandler extends SimpleChannelInboundHandler<ProxyMessage> i
      * 如果收到 DISCONNECT 类型，关闭浏览器连接并注销。
      * </p>
      */
-    private void handlePush(ProxyMessage message) {
+    private void handlePush(ChannelHandlerContext inboundCtx, ProxyMessage message) {
         long udpId = message.getStreamId();
         com.proxy.common.exchange.DatagramReceiver receiver = datagramRegistry == null ? null : datagramRegistry.get(udpId);
         if (receiver != null) {
@@ -348,6 +349,11 @@ public class ExchangeHandler extends SimpleChannelInboundHandler<ProxyMessage> i
                 browserCtx.writeAndFlush(data == null ? Unpooled.EMPTY_BUFFER : Unpooled.wrappedBuffer(data));
             }
         } else if (data != null && data.length > 0) {
+            // Download backpressure: the browser TCP socket is the capacity
+            // endpoint. If it stops draining, stop reading this tunnel stream;
+            // the transport (HTTP/2/HTTP/3) then stops replenishing its window,
+            // which propagates the pressure back to the remote outbound side.
+            WritabilityReadGate.install(browserCtx.channel(), inboundCtx.channel());
             browserCtx.writeAndFlush(Unpooled.wrappedBuffer(data));
         }
 

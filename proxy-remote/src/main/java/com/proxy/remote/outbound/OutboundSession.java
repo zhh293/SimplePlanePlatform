@@ -3,6 +3,7 @@ package com.proxy.remote.outbound;
 import com.proxy.transport.http3.DeviceIdentity;
 
 import com.proxy.common.model.ProxyMessage;
+import com.proxy.exchange.backpressure.WritabilityReadGate;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
 import org.slf4j.Logger;
@@ -116,6 +117,12 @@ public class OutboundSession {
             return false;
         }
         this.outboundChannel = channel;
+        if (!udp) {
+            // Download backpressure: the tunnel stream is the capacity endpoint.
+            // When its send window is exhausted, stop reading the target TCP
+            // connection until the stream drains again.
+            WritabilityReadGate.install(inboundCtx.channel(), channel);
+        }
         if (state.compareAndSet(SessionState.CONNECTING, SessionState.ACTIVE)) {
             if (openingDatagrams != null) {
                 while (!openingDatagrams.isEmpty()) forward(openingDatagrams.removeFirst());

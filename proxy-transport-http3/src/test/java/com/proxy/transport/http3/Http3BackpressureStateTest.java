@@ -22,6 +22,14 @@ class Http3BackpressureStateTest {
         assertFalse(Http3Client.hasCapacity(state));
     }
 
+    @Test void aSingleMessageLargerThanTheWindowIsAdmittedWhenNothingIsInFlight() {
+        assertTrue(Http3Client.canSubmit(0, Http3Client.BACKPRESSURE_HIGH_WATERMARK + 1),
+                "one oversized message must not deadlock behind the window");
+        assertFalse(Http3Client.canSubmit(1, Http3Client.BACKPRESSURE_HIGH_WATERMARK),
+                "a second message must wait for the in-flight tail to drain");
+        assertTrue(Http3Client.canSubmit(Http3Client.BACKPRESSURE_HIGH_WATERMARK - 1, 1));
+    }
+
     @Test void pendingBytesAreClearedBeforeAReadyStreamIsReevaluated() {
         Http3StreamState state = new Http3StreamState(3);
         state.phase = Http3StreamState.Phase.WAITING_RESPONSE;
