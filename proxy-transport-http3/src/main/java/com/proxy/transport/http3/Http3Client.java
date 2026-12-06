@@ -34,9 +34,18 @@ import java.util.concurrent.atomic.AtomicLong;
 public final class Http3Client implements Client {
     private static final Logger log = LoggerFactory.getLogger(Http3Client.class);
 
-    /** Upstream pauses once a stream holds this many unsent bytes. */
-    static final long BACKPRESSURE_HIGH_WATERMARK = 1024 * 1024;
-    private static final long BACKPRESSURE_LOW_WATERMARK = 256 * 1024;
+    /**
+     * The app-level queue is only the in-flight tail. The real "can write"
+     * signal is {@link QuicStreamChannel#isWritable()}, which maps directly to
+     * the QUIC stream capacity. Pending plus already-submitted-but-unfinished
+     * bytes are counted here, so a slow QUIC event loop cannot bypass the
+     * window. The 4 MiB/64 MiB hard limits below remain fail-safes. The
+     * system-property overrides exist for reproducible A/B measurements.
+     */
+    static final long BACKPRESSURE_HIGH_WATERMARK =
+            Long.getLong("proxy.http3.backpressureHighWatermark", 256 * 1024L);
+    static final long BACKPRESSURE_LOW_WATERMARK =
+            Long.getLong("proxy.http3.backpressureLowWatermark", 64 * 1024L);
 
     private final AtomicLong receivedMessages = new AtomicLong();
     private final AtomicLong submittedMessages = new AtomicLong();
@@ -45,6 +54,7 @@ public final class Http3Client implements Client {
     private final Http3Connection connection;
     private final ConcurrentHashMap<Long, Http3StreamState> streams = new ConcurrentHashMap<>();
     private final AtomicLong connectionPendingBytes = new AtomicLong();
+    private final AtomicLong connectionInFlightBytes = new AtomicLong();
     private final AtomicBoolean closed = new AtomicBoolean();
     private final ScheduledExecutorService reconnectScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread thread = new Thread(r, "http3-reconnect");
@@ -97,16 +107,20 @@ public final class Http3Client implements Client {
                 throw new IllegalStateException("HTTP/3 stream is closed: " + streamId);
             }
             QuicStreamChannel channel = state.channel;
-            if (state.phase == Http3StreamState.Phase.READY && channel != null
-                    && channel.isActive() && channel.isWritable() && state.pending.isEmpty()) {
-                write(state, channel, message);
-                return;
-            }
             long bytes = estimatedBytes(message);
             long streamLimit = url.getParameter("http3.streamPendingHardLimit", 4194304L);
             long connectionLimit = url.getParameter("http3.connectionPendingHardLimit", 67108864L);
-            if (state.pendingBytes + bytes > streamLimit
-                    || connectionPendingBytes.get() + bytes > connectionLimit) {
+            if (state.phase == Http3StreamState.Phase.READY && channel != null
+                    && channel.isActive() && channel.isWritable()
+                    && state.pending.isEmpty()
+                    && canSubmit(state.inFlightBytes, bytes)
+                    && state.inFlightBytes + bytes <= streamLimit
+                    && connectionInFlightBytes.get() + bytes <= connectionLimit) {
+                write(state, channel, message, bytes);
+                return;
+            }
+            if (state.pendingBytes + state.inFlightBytes + bytes > streamLimit
+                    || connectionPendingBytes.get() + connectionInFlightBytes.get() + bytes > connectionLimit) {
                 failStream(state, new IllegalStateException("HTTP/3 pending queue limit exceeded for stream " + streamId));
                 throw new IllegalStateException("HTTP/3 pending queue limit exceeded for stream " + streamId);
             }
@@ -190,10 +204,15 @@ public final class Http3Client implements Client {
             // fast-path DATA must not overtake this stream's queued DATA.
             while (!state.pending.isEmpty() && state.phase == Http3StreamState.Phase.READY
                     && channel.isActive() && channel.isWritable()) {
-                ProxyMessage message = state.pending.removeFirst();
-                state.pendingBytes -= estimatedBytes(message);
-                connectionPendingBytes.addAndGet(-estimatedBytes(message));
-                write(state, channel, message);
+                ProxyMessage message = state.pending.peekFirst();
+                long bytes = estimatedBytes(message);
+                if (!canSubmit(state.inFlightBytes, bytes)) {
+                    break;
+                }
+                state.pending.removeFirst();
+                state.pendingBytes -= bytes;
+                connectionPendingBytes.addAndGet(-bytes);
+                write(state, channel, message, bytes);
             }
         }
         notifyWritable(state);
@@ -204,7 +223,7 @@ public final class Http3Client implements Client {
         Runnable listener;
         synchronized (state) {
             listener = state.writabilityListener;
-            if (listener == null || state.pendingBytes >= BACKPRESSURE_LOW_WATERMARK
+            if (listener == null || state.pendingBytes + state.inFlightBytes >= BACKPRESSURE_LOW_WATERMARK
                     || state.phase != Http3StreamState.Phase.READY
                     || state.channel == null || !state.channel.isActive()
                     || !state.channel.isWritable()) {
@@ -215,16 +234,26 @@ public final class Http3Client implements Client {
         listener.run();
     }
 
+    /**
+     * A single message larger than the window must still be admissible when
+     * nothing else is in flight; otherwise it would sit in {@code pending}
+     * forever waiting for a drain that can never happen.
+     */
+    static boolean canSubmit(long inFlightBytes, long messageBytes) {
+        return inFlightBytes == 0
+                || inFlightBytes + messageBytes <= BACKPRESSURE_HIGH_WATERMARK;
+    }
+
     /** Package-visible so backpressure decisions can be tested without native QUIC. */
     static boolean hasCapacity(Http3StreamState state) {
         synchronized (state) {
-            if (state.pendingBytes >= BACKPRESSURE_HIGH_WATERMARK) return false;
+            if (state.pendingBytes + state.inFlightBytes >= BACKPRESSURE_HIGH_WATERMARK) return false;
             if (state.phase != Http3StreamState.Phase.READY) return true;
             return state.channel != null && state.channel.isActive() && state.channel.isWritable();
         }
     }
 
-    private void write(Http3StreamState state, QuicStreamChannel channel, ProxyMessage message) {
+    private void write(Http3StreamState state, QuicStreamChannel channel, ProxyMessage message, long bytes) {
         if (message.getType() == ProxyMessage.MessageType.UDP_OPEN
                 && !Boolean.TRUE.equals(channel.attr(Http3StreamHandler.UDP_OPEN_SUPPORTED).get())) {
             failStream(state, new IllegalStateException("Remote does not support framed UDP"));
@@ -236,18 +265,33 @@ public final class Http3Client implements Client {
             log.debug("UDP drop: HTTP/3 stream {} write task limit", state.streamId);
             return;
         }
+        synchronized (state) {
+            state.inFlightBytes += bytes;
+        }
+        connectionInFlightBytes.addAndGet(bytes);
         try {
             // Always enqueue, including from the QUIC event loop. An inline
             // write there could otherwise jump ahead of a browser event loop's
             // earlier write that is still waiting in this executor's queue.
             channel.eventLoop().execute(() -> channel.writeAndFlush(message).addListener(f -> {
                 if (counted) state.writes.decrementAndGet();
+                synchronized (state) {
+                    state.inFlightBytes -= bytes;
+                }
+                connectionInFlightBytes.addAndGet(-bytes);
                 if (!f.isSuccess()) {
                     failStream(state, f.cause());
+                    return;
                 }
+                flushPending(state);
+                notifyWritable(state);
             }));
         } catch (java.util.concurrent.RejectedExecutionException failure) {
             if (counted) state.writes.decrementAndGet();
+            synchronized (state) {
+                state.inFlightBytes -= bytes;
+            }
+            connectionInFlightBytes.addAndGet(-bytes);
             failStream(state, failure);
         }
     }

@@ -625,10 +625,13 @@ cipher: none
 ### 11.1 V1 原则
 
 - 使用 QUIC 原生 Connection/Stream flow control；
-- 每个 Stream 维护有界 pending queue；
+- 每个 Stream 维护有界 pending queue，但队列只作为小批次在途尾部，不是背压信号；
+- QUIC stream 的 `isWritable()` 直接来自 `quiche_conn_stream_capacity()`；`WRITE_BUFFER_WATER_MARK` 在 QUIC stream 上不驱动 writability，不能作为背压依据；
+- 已提交到 QUIC event loop、但 write future 尚未完成的字节也计入窗口，避免 event loop 任务队列绕过水位；
+- 容量耗尽或 pending + in-flight 超过约 256 KiB 时暂停该 Stream 的上游读取，降到约 64 KiB 以下后恢复；
+- 单条消息大于窗口时，在 in-flight 为 0 的前提下允许先写入这一条，避免其永远卡在 pending；
 - 每个 QUIC Connection 维护聚合 pending bytes 上限；
-- 配置 Netty write-buffer high/low watermark，并响应 `channelWritabilityChanged`；
-- 不把现有 `BackpressureHandler` 原样搬到 HTTP/3；
+- 响应 `channelWritabilityChanged`，不把现有 `BackpressureHandler` 原样搬到 HTTP/3；
 - 禁止因一个 Stream 积压而对父 QUIC Connection 设置 `AUTO_READ=false`；
 - 单 Stream 不可写时只暂停该 Stream；
 - Connection 达到聚合上限时拒绝新 Stream，并按确定策略失败产生溢出的 Stream，禁止无界写入 Netty outbound buffer。
@@ -642,9 +645,15 @@ initialStreamWindow     = 1 MiB
 maxProxyMessageBytes    = 8 MiB
 streamPendingHardLimit  = 4 MiB
 connectionPendingHardLimit = 64 MiB
+streamPendingHighWatermark = 256 KiB
+streamPendingLowWatermark  = 64 KiB
 writeBufferLowWaterMark     = 256 KiB
 writeBufferHighWaterMark    = 1 MiB
 ```
+
+`writeBufferLowWaterMark`/`writeBufferHighWaterMark` 保留为配置项，但
+`QuicheQuicStreamChannel.isWritable()` 由 QUIC stream capacity 决定，不由这对
+watermark 决定。真正的背压触发是 capacity 或 `streamPendingHighWatermark`。
 
 参数只是压测起点，不能通过不断增大窗口掩盖消费速度不足。尤其不能按
 `maxBidirectionalStreams × streamPendingHardLimit` 预留内存，实际总积压必须受 Connection 级硬上限约束。
