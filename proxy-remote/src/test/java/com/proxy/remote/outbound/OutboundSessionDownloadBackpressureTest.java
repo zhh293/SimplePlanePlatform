@@ -32,6 +32,32 @@ class OutboundSessionDownloadBackpressureTest {
         }
     }
 
+    @Test void uploadAndDownloadPauseAndResumeIndependently() {
+        CapacityChannel inbound = new CapacityChannel(true);
+        CapacityChannel target = new CapacityChannel(false);
+        OutboundSession session = new OutboundSession(inbound.context(), "example.com", 443, "test:2", 2L);
+        try {
+            assertTrue(session.setOutboundChannel(target));
+            assertFalse(inbound.config().isAutoRead());
+            assertTrue(target.config().isAutoRead());
+            inbound.setWritable(false);
+            assertFalse(target.config().isAutoRead());
+            target.setWritable(true);
+            assertTrue(inbound.config().isAutoRead());
+            assertFalse(target.config().isAutoRead());
+            inbound.setWritable(true);
+            assertTrue(target.config().isAutoRead());
+            target.setWritable(false);
+            assertFalse(inbound.config().isAutoRead());
+            target.setWritable(true);
+            assertTrue(inbound.config().isAutoRead());
+        } finally {
+            session.close();
+            inbound.finishAndReleaseAll();
+            target.finishAndReleaseAll();
+        }
+    }
+
     @Test void pausesTargetReadsWhenTheTunnelStreamCannotAcceptMoreData() {
         CapacityChannel inbound = new CapacityChannel(true);
         EmbeddedChannel target = new EmbeddedChannel();

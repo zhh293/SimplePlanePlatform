@@ -122,6 +122,8 @@ public class OutboundSession {
             // When its send window is exhausted, stop reading the target TCP
             // connection until the stream drains again.
             WritabilityReadGate.install(inboundCtx.channel(), channel);
+            // Upload: stop consuming this stream while the target TCP socket drains.
+            WritabilityReadGate.install(channel, inboundCtx.channel());
         }
         if (state.compareAndSet(SessionState.CONNECTING, SessionState.ACTIVE)) {
             if (openingDatagrams != null) {

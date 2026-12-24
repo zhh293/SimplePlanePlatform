@@ -284,6 +284,16 @@ class Http3OutboundIntegrationTest {
     @ParameterizedTest
     @ValueSource(strings = {"none", "chacha20-poly1305-v2", "aes-gcm-v2"})
     void forwardsDataToOutboundTcpTargetAndPushesResponseBackAfterConnect(String suite) throws Exception {
+        verifyRoundTrip(suite, false);
+    }
+
+    @Test void stalledTcpTargetPausesQuicReadsAndResumesWithoutDataLoss() throws Exception {
+        verifyRoundTrip("aes-gcm-v2", true);
+    }
+
+    private void verifyRoundTrip(String suite, boolean stallTarget) throws Exception {
+        CompletableFuture<SocketChannel> accepted = new CompletableFuture<>();
+        CompletableFuture<Channel> tunnel = new CompletableFuture<>();
         TestCertificates certificates = TestCertificates.create();
         EventLoopGroup targetBoss = new NioEventLoopGroup(1);
         EventLoopGroup targetWorkers = new NioEventLoopGroup(1);
@@ -299,6 +309,11 @@ class Http3OutboundIntegrationTest {
                     .childHandler(new ChannelInitializer<SocketChannel>() {
                         @Override
                         protected void initChannel(SocketChannel channel) {
+                            if (stallTarget) {
+                                channel.config().setReceiveBufferSize(32768);
+                                channel.config().setAutoRead(false);
+                                accepted.complete(channel);
+                            }
                             channel.pipeline().addLast(new SimpleChannelInboundHandler<ByteBuf>() {
                                 private int received;
                                 @Override
@@ -318,7 +333,18 @@ class Http3OutboundIntegrationTest {
             targetServer = targetBootstrap.bind("127.0.0.1", 0).sync().channel();
             int targetPort = ((java.net.InetSocketAddress) targetServer.localAddress()).getPort();
 
-            OutboundConnector connector = new OutboundConnector(outboundWorkers, 3000);
+            OutboundConnector connector = new OutboundConnector(outboundWorkers, 3000) {
+                @Override public CompletableFuture<Channel> connect(String host, int port,
+                        com.proxy.remote.outbound.OutboundSession session) {
+                    return super.connect(host, port, session).thenApply(channel -> {
+                        if (stallTarget) {
+                            ((SocketChannel) channel).config().setSendBufferSize(32768);
+                            tunnel.complete(session.getInboundCtx().channel());
+                        }
+                        return channel;
+                    });
+                }
+            };
             dispatch = new DispatchInvoker(
                     java.util.concurrent.Executors.newFixedThreadPool(2), connector, 3000);
 
@@ -359,12 +385,22 @@ class Http3OutboundIntegrationTest {
             new java.util.Random(8439).nextBytes(payload);
             BlockingQueue<byte[]> pushQueue = new LinkedBlockingQueue<>();
             EmbeddedChannel pushCapture = createPushCapture(streamId, pushQueue, streamRegistry);
+            if (stallTarget) {
+                // A second record can only arrive after the paused QUIC stream resumes.
+                proxyClient.send(ProxyMessage.builder().type(ProxyMessage.MessageType.DATA)
+                        .streamId(streamId).data(java.util.Arrays.copyOf(payload, payload.length - 1)).build());
+                Channel stream = tunnel.get(5, TimeUnit.SECONDS);
+                long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+                while (stream.config().isAutoRead() && System.nanoTime() < until) Thread.sleep(5);
+                assertTrue(stream.isActive() && !stream.config().isAutoRead(), "Target did not pause QUIC reads");
+                accepted.get(5, TimeUnit.SECONDS).config().setAutoRead(true);
+            }
             proxyClient.send(ProxyMessage.builder()
                     .type(ProxyMessage.MessageType.DATA)
                     .host("127.0.0.1")
                     .port(targetPort)
                     .streamId(streamId)
-                    .data(payload)
+                    .data(stallTarget ? new byte[]{payload[payload.length - 1]} : payload)
                     .build());
 
             java.io.ByteArrayOutputStream received = new java.io.ByteArrayOutputStream();
