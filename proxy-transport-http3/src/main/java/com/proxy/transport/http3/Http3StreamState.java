@@ -16,6 +16,11 @@ final class Http3StreamState {
     volatile QuicStreamChannel channel;
     volatile Phase phase = Phase.OPENING;
     long pendingBytes;
+    /** Bytes submitted to the QUIC event loop whose write future is not done yet. */
+    long inFlightBytes;
+    long bufferedBytes() {
+        return pendingBytes + inFlightBytes;
+    }
     /** One-shot resume signal for an upstream producer paused by backpressure. */
     volatile Runnable writabilityListener;
 
